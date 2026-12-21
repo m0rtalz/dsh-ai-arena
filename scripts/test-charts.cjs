@@ -97,14 +97,19 @@ const t = (k) => k;
 // Render the page's inner result view by calling the registered component with
 // a fake slot context is not possible here; instead assert the pure helpers by
 // re-evaluating them from the source under test.
+// niceScale, shortLabel and fmtAxis all live between these two markers, so one
+// slice captures every helper under test without redefining any of them.
 const helperSrc = src.slice(src.indexOf('function niceScale'), src.indexOf('function fmtAxisTime'));
 const fmtTimeSrc = src.slice(src.indexOf('function fmtAxisTime'), src.indexOf('async function api'));
 
 const ctxObj = { console };
 vm.createContext(ctxObj);
-vm.runInContext(`${helperSrc}\n${fmtTimeSrc}\nthis.niceScale = niceScale; this.fmtAxis = fmtAxis; this.fmtAxisTime = fmtAxisTime;`, ctxObj);
+vm.runInContext(
+  `${helperSrc}\n${fmtTimeSrc}\nthis.niceScale = niceScale; this.fmtAxis = fmtAxis; this.fmtAxisTime = fmtAxisTime; this.shortLabel = shortLabel;`,
+  ctxObj,
+);
 
-const { niceScale, fmtAxis, fmtAxisTime } = ctxObj;
+const { niceScale, fmtAxis, fmtAxisTime, shortLabel } = ctxObj;
 
 const cases = [
   { name: 'tiny (27 tokens)', v: 27, ticks: 4 },
@@ -134,5 +139,41 @@ for (const ms of [0, 1500, 15000, 65000, 188000, 420000]) {
   console.log(`time ${String(ms).padStart(6)}ms -> ${fmtAxisTime(ms)}`);
 }
 
-console.log(fail === 0 ? '\nALL CHART AXES OK' : `\n${fail} axis case(s) failed`);
+// Bar labels are per-model, never per-provider: two tracks can share a
+// provider, and a provider label would then appear twice identically.
+const labelCases = [
+  { name: 'DeepSeek V4.1 Flash-1214', w: 10, want: 'Flash-1214' },
+  { name: 'DeepSeek V4.1 Flash-0915', w: 10, want: 'Flash-0915' },
+  { name: 'Seed-Code · v0.12 · v0.06', w: 10, want: 'Seed-Code' },
+  { name: 'Kimi K2', w: 10, want: 'Kimi K2' },
+  { name: 'GLM-4.6', w: 8, want: 'GLM-4.6' },
+];
+
+console.log('');
+let distinctOk = true;
+const seen = new Set();
+for (const c of labelCases) {
+  const got = shortLabel(c.name, c.w);
+  const ok = got === c.want;
+  if (!ok) {
+    fail += 1;
+    distinctOk = false;
+  }
+  seen.add(got);
+  console.log(`${ok ? 'ok  ' : 'FAIL'} label ${JSON.stringify(c.name).padEnd(32)} -> ${JSON.stringify(got)}${ok ? '' : `  want ${JSON.stringify(c.want)}`}`);
+}
+
+// The two sibling DeepSeek models must not collide after shortening.
+const sib = new Set([
+  shortLabel('DeepSeek V4.1 Flash-1214', 10),
+  shortLabel('DeepSeek V4.1 Flash-0915', 10),
+]);
+if (sib.size !== 2) {
+  fail += 1;
+  console.log('FAIL sibling models collapsed to one label');
+} else {
+  console.log('ok   sibling models stay distinct');
+}
+
+console.log(fail === 0 ? '\nALL CHART AXES OK' : `\n${fail} chart case(s) failed`);
 process.exit(fail === 0 ? 0 : 1);

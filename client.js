@@ -52,7 +52,7 @@ window.__ModuleLoader__.load({
         taskPackage: '任务包',
         env: '环境',
         preset: 'preset',
-        toolsNoDelegate: '工具 6 项 · 无委派',
+        toolsNoDelegate: '无委派能力',
         noLimit: '限时 不限',
         sessionsInWorkspace: '个会话已归入 workspace',
         cumulativeOutput: '累计输出 token',
@@ -130,7 +130,7 @@ window.__ModuleLoader__.load({
         taskPackage: 'Task package',
         env: 'Environment',
         preset: 'preset',
-        toolsNoDelegate: '6 tools · no delegation',
+        toolsNoDelegate: 'no delegation',
         noLimit: 'No time limit',
         sessionsInWorkspace: 'sessions grouped in a workspace',
         cumulativeOutput: 'Cumulative output tokens',
@@ -402,6 +402,50 @@ window.__ModuleLoader__.load({
       if (abs >= 1000) return `${(v / 1000).toFixed(abs >= 10000 ? 0 : 1)}k`;
       if (abs >= 1) return String(Math.round(v));
       return v.toFixed(2);
+    }
+
+    /**
+     * Short label for a bar or axis tick.
+     *
+     * Charts label per-model, never per-provider: two tracks can share a
+     * provider (two TRAE models, two DeepSeek routes), and a provider label
+     * then renders twice with no way to tell them apart.
+     *
+     * Truncation keeps the tail, not the head. Model names in one run usually
+     * share a prefix (`DeepSeek V4.1 Flash-1214`, `DeepSeek V4.1 Flash-0915`),
+     * so a head-first cut produces identical labels; the distinguishing part is
+     * at the end.
+     */
+    function shortLabel(name, maxChars = 10) {
+      const s = String(name ?? '').trim();
+      if (!s) return '—';
+      if (s.length <= maxChars) return s;
+
+      // Drop trailing version segments before shortening: `Seed-Code · v0.12 ·
+      // v0.06` should read as `Seed-Code`, not as a roll of numbers.
+      const stripped = s
+        .replace(/[\s·/]+[vV]?[\d][\d.]*\s*$/g, '')
+        .replace(/[\s·/]+[vV]?[\d][\d.]*$/g, '')
+        .trim();
+      const base = stripped.length >= 3 ? stripped : s;
+      if (base.length <= maxChars) return base;
+
+      // Prefer the last identifying segment (`Flash-1214`) when it fits, since
+      // sibling models often share a prefix.
+      const parts = base.split(/[\s·/]+/).filter(Boolean);
+      if (parts.length > 1) {
+        const tail = parts[parts.length - 1];
+        if (tail.length <= maxChars) {
+          const room = maxChars - tail.length - 2;
+          if (room >= 2) return `${base.slice(0, room)}…${tail}`;
+          return tail.slice(0, maxChars);
+        }
+      }
+
+      const keep = Math.max(1, maxChars - 1);
+      const tailChars = Math.min(Math.floor(keep / 3), 4);
+      const headChars = keep - tailChars;
+      return `${base.slice(0, headChars)}…${base.slice(-tailChars)}`;
     }
 
     /** Human-readable elapsed time for an axis tick. */
@@ -713,7 +757,7 @@ window.__ModuleLoader__.load({
                 fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
                 fontFamily: 'Consolas,monospace',
               },
-              (x.providerName ?? x.provider).slice(0, 5),
+              shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
             ),
           );
         }),
@@ -968,7 +1012,7 @@ window.__ModuleLoader__.load({
                 fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
                 fontFamily: 'Consolas,monospace',
               },
-              (x.providerName ?? x.provider).slice(0, 5),
+              shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
             ),
           );
         }),
