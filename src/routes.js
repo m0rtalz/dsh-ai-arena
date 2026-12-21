@@ -59,11 +59,14 @@ export function registerArenaRoutes(ctx, service) {
   });
 
   route('exact', `${PREFIX}/run`, async (req, res) => {
+    service.log('info', `POST /run reached, method=${req.method}, readable=${!!req.readable}, readableEnded=${!!req.readableEnded}`);
     if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
     try {
       const body = await readJson(req);
+      service.log('info', `POST /run body ok: tracks=${body?.tracks?.length ?? 'none'}, baseDir=${body?.baseDir ?? 'none'}`);
       json(res, 200, await service.startRun(body));
     } catch (err) {
+      service.log('error', `POST /run failed: ${err?.message ?? err}`);
       const code = err?.code === 'ARENA_PREFLIGHT' ? 400 : 500;
       json(res, code, { error: String(err?.message ?? err), details: err?.details ?? null });
     }
@@ -165,12 +168,38 @@ export function safeJoin(root, ...segments) {
 
 function readJson(req) {
   return new Promise((resolveJson, reject) => {
+    // A route handler may receive a request whose body the carrier already
+    // buffered or consumed. Prefer an already-parsed body when one is present,
+    // and fall back to streaming only when the request is still readable.
+    if (req.body !== undefined) {
+      if (typeof req.body === 'string') {
+        try {
+          return resolveJson(req.body ? JSON.parse(req.body) : {});
+        } catch (err) {
+          return reject(new Error(`invalid json: ${err?.message ?? err}`));
+        }
+      }
+      if (req.body && typeof req.body === 'object') return resolveJson(req.body);
+    }
+
+    if (req.readableEnded) {
+      return reject(new Error('request body already consumed by the carrier'));
+    }
+
     let data = '';
     let size = 0;
+    let settled = false;
+
+    const done = (fn, arg) => {
+      if (settled) return;
+      settled = true;
+      fn(arg);
+    };
+
     req.on('data', (chunk) => {
       size += chunk.length;
       if (size > 8 * 1024 * 1024) {
-        reject(new Error('payload too large'));
+        done(reject, new Error('payload too large'));
         req.destroy();
         return;
       }
@@ -178,11 +207,11 @@ function readJson(req) {
     });
     req.on('end', () => {
       try {
-        resolveJson(data ? JSON.parse(data) : {});
+        done(resolveJson, data ? JSON.parse(data) : {});
       } catch (err) {
-        reject(new Error(`invalid json: ${err?.message ?? err}`));
+        done(reject, new Error(`invalid json: ${err?.message ?? err}`));
       }
     });
-    req.on('error', reject);
+    req.on('error', (err) => done(reject, err));
   });
 }

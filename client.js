@@ -74,6 +74,11 @@ window.__ModuleLoader__.load({
         effortPrefix: '思考 ',
         selected: '已选',
         selectedTail: '条赛道 · 全部同时出发',
+        starting: '正在创建…',
+        errNoBaseDir: '请先填写基准目录',
+        errNoPrompt: '请先填写任务提示词',
+        errNoTracks: '至少勾选一条赛道',
+        errTimeout: '请求超时，未收到服务端响应',
         noRuns: '还没有 Run。点「新建 Run」开始第一次对比。',
         loading: '加载中…',
         loadFailed: '无法连接插件后端',
@@ -142,6 +147,11 @@ window.__ModuleLoader__.load({
         effortPrefix: 'Effort ',
         selected: 'Selected',
         selectedTail: 'tracks · all start together',
+        starting: 'Creating…',
+        errNoBaseDir: 'Fill in a base directory first',
+        errNoPrompt: 'Fill in a task prompt first',
+        errNoTracks: 'Pick at least one track',
+        errTimeout: 'Request timed out with no server response',
         noRuns: 'No runs yet. Use "New run" to start the first comparison.',
         loading: 'Loading…',
         loadFailed: 'Cannot reach the plugin backend',
@@ -1005,6 +1015,7 @@ window.__ModuleLoader__.load({
       });
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState(null);
+      const [hint, setHint] = useState(null);
 
       const rows = useMemo(() => {
         const out = [];
@@ -1048,21 +1059,59 @@ window.__ModuleLoader__.load({
       };
 
       const submit = async () => {
+        // Validate locally first: a silent no-op is the worst possible answer.
+        if (!baseDir.trim()) {
+          setError(t('errNoBaseDir'));
+          return;
+        }
+        if (!prompt.trim()) {
+          setError(t('errNoPrompt'));
+          return;
+        }
+        if (picked.length === 0) {
+          setError(t('errNoTracks'));
+          return;
+        }
+
         setBusy(true);
         setError(null);
+        setHint(t('starting'));
         try {
           const mins = Number(limit);
           const body = {
-            baseDir,
+            baseDir: baseDir.trim(),
             prompt,
             files: files.map((f) => ({ rel: f.rel, absPath: f.absPath })),
             tracks: picked,
             perTrackTimeoutMs: Number.isFinite(mins) && mins > 0 ? mins * 60_000 : null,
           };
-          const res = await api('/run', { method: 'POST', body: JSON.stringify(body) });
+
+          // A hung request must surface as an error, not as a dead button.
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 120_000);
+          let res;
+          try {
+            res = await api('/run', {
+              method: 'POST',
+              body: JSON.stringify(body),
+              signal: ctrl.signal,
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+
+          setHint(null);
           onCreated(res.runId);
         } catch (e) {
-          setError(e.details ? JSON.stringify(e.details.fatal ?? e.details, null, 2) : e.message);
+          setHint(null);
+          const fatal = e.details?.fatal;
+          setError(
+            fatal
+              ? fatal.map((x) => `${x.trackId ? `[${x.trackId}] ` : ''}${x.message}`).join('\n')
+              : e.name === 'AbortError'
+                ? t('errTimeout')
+                : e.message,
+          );
         } finally {
           setBusy(false);
         }
@@ -1076,6 +1125,27 @@ window.__ModuleLoader__.load({
           { className: 'arena-modal' },
           h('h2', null, t('newRun')),
           h('div', { className: 'hint' }, t('subtitle')),
+          // Errors sit directly under the title and stay pinned while the form
+          // scrolls: with many models the list is long, and a failure rendered
+          // after it would never be seen.
+          error &&
+            h(
+              'div',
+              {
+                className: 'arena-err arena-err-top',
+                style: {
+                  fontSize: 11.5,
+                  whiteSpace: 'pre-wrap',
+                  margin: '0 20px 10px',
+                  padding: '9px 11px',
+                  borderRadius: 8,
+                  lineHeight: 1.6,
+                  background: 'color-mix(in srgb, var(--dsw-alias-danger,#da6c6c) 13%, transparent)',
+                  border: '1px solid color-mix(in srgb, var(--dsw-alias-danger,#da6c6c) 34%, transparent)',
+                },
+              },
+              error,
+            ),
           h(
             'div',
             { className: 'arena-form' },
@@ -1193,13 +1263,13 @@ window.__ModuleLoader__.load({
                 ),
               ),
             ),
-            error && h('pre', { className: 'arena-err', style: { fontSize: 11, whiteSpace: 'pre-wrap' } }, error),
           ),
           h(
             'div',
             { className: 'arena-modal-foot' },
             h('span', { className: 'info' }, `${t('selected')} ${picked.length} ${t('selectedTail')}`),
             h('div', { className: 'arena-spacer' }),
+            hint && h('span', { className: 'info' }, hint),
             h('button', { className: 'arena-btn', onClick: onClose }, t('cancel')),
             h(
               'button',
@@ -1208,7 +1278,7 @@ window.__ModuleLoader__.load({
                 disabled: busy || picked.length === 0 || !prompt.trim(),
                 onClick: submit,
               },
-              t('startAll'),
+              busy ? t('starting') : t('startAll'),
             ),
           ),
         ),

@@ -127,22 +127,42 @@ export function arenaService(ctx, options) {
         files: request.files ?? [],
       });
 
+      // Register the run root as a Workspace so every track session lands in
+      // one sidebar group instead of scattering across the session list.
+      // The title carries the task prompt's first line so the group is
+      // recognizable without opening it.
+      let workspace = null;
+      try {
+        const reg = ctx.get?.('workspaceRegistry') ?? ctx.workspaceRegistry;
+        if (reg?.create) {
+          workspace = await reg.create(rootDir, workspaceTitle(request.prompt, id));
+        }
+      } catch (err) {
+        log('warn', `workspace create failed: ${err?.message ?? err}`);
+      }
+
       const record = {
         id,
         createdAt: Date.now(),
         baseDir: request.baseDir,
         rootDir,
+        workspaceId: workspace?.id ?? null,
         status: 'running',
         agentPreset: 'arena-runner',
         catalogAt: snap.at,
+        taskPrompt: request.prompt,
         limits: {
           allStartTogether: true,
-          perTrackTimeoutMs: options.perTrackTimeoutMs,
+          perTrackTimeoutMs:
+            typeof request.perTrackTimeoutMs === 'number' && request.perTrackTimeoutMs > 0
+              ? request.perTrackTimeoutMs
+              : options.perTrackTimeoutMs,
           trackMayDelegate: false,
         },
         task: taskMeta,
         tracks,
         warnings: pre.warnings,
+        workspace,
       };
       runs.set(id, record);
 
@@ -232,6 +252,19 @@ function emptyUsage() {
     toolCalls: 0,
     toolErrors: 0,
   };
+}
+
+/**
+ * Workspace title: the prompt's first line, trimmed and bounded, with the run
+ * id appended so two runs with the same task stay distinguishable.
+ */
+function workspaceTitle(prompt, id) {
+  const first = String(prompt ?? '')
+    .split('\n')
+    .map((s) => s.trim())
+    .find((s) => s.length > 0);
+  const head = first ? first.slice(0, 36) : 'Arena';
+  return `${head} · ${id}`;
 }
 
 function publicRun(r) {

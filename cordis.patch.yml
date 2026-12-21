@@ -1,18 +1,25 @@
 # dsh-ai-arena bundle patch
 #
-# Host 半身：catalog / preflight / workspace / runner / routes
+# Host 半身：catalog / preflight / workspace / execute / ledger / pricing /
+# report / routes
 # Client 半身由 package.json 的 dsh.client 声明，绑定在下面 name 为裸包名的那一行上。
+#
+# preset-arena-runner 的结构照 @deepseek-ai/dsh-web-app 的 minimal preset 来：
+# 一个 preset 里的工具不是「挂上就能用」，每个工具都依赖它需要的服务。
+# 直接挂 tool-fs 而不给 config、或挂 tool-pwsh 而不先起 terminal 服务，
+# 结果就是工具暴露了但一调就报错。
 
 - insert:
     - id: ai-arena
       name: 'dsh-ai-arena'
-      inject: [modelController, llm, agents, tools]
+      inject: [modelController, llm, agents]
       config:
         # 价格表缺失时不折算，只展示 token
         pricingEnabled: true
         # 限时：留空即不限时；填毫秒数则从该赛道启动时刻起算
 
-    # 竞技专用 preset：固定工具集，结构上无委派能力
+    # ── 竞技专用 preset ────────────────────────────────────────────
+    # 固定工具集，结构上没有委派能力：不挂 subagent / workflow / agent-team。
     - id: preset-arena-runner
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -27,12 +34,76 @@
               prefix: >-
                 你是一个执行任务的工程 agent。全部产出写入工作目录内的 workspace。
                 当前环境未提供委派或编排能力，请独立完成。
+              complete: true
+              includeRuntimeContext: false
+
+          # 文件读写：不给 config 时四个开关都是默认 false，模型拿不到工具
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
-          - id: tool-fs-search
-            name: '@deepseek-ai/dsh-tool-fs-search'
             config:
-              # 必填项，没有默认值：超上限时的排序契约需要部署方显式选择
-              sampleOverCapGlobResults: false
-          - id: tool-pwsh
-            name: '@deepseek-ai/dsh-tool-pwsh'
+              read: true
+              readImage: true
+              write: true
+              edit: true
+
+          # glob / grep 依赖 subprocess 后端
+          - id: fs-search
+            name: cordis:group
+            group: true
+            isolate:
+              subprocess: true
+            config:
+              - id: subprocess
+                name: '@deepseek-ai/dsh-subprocess-local'
+              - id: tool-fs-search
+                name: '@deepseek-ai/dsh-tool-fs-search'
+                config:
+                  # 必填项，没有默认值：超上限时的排序契约需要部署方显式选择
+                  sampleOverCapGlobResults: false
+
+          # 命令执行：tool-pwsh 依赖 terminal 服务，必须先把 terminal 起来
+          - id: persistent-shell
+            name: cordis:group
+            group: true
+            isolate:
+              terminals: true
+            config:
+              - id: pty
+                name: '@deepseek-ai/dsh-terminal'
+              - id: terminal-pwsh
+                name: '@deepseek-ai/dsh-terminal-bash'
+                disabled: !!js process.platform !== 'win32'
+                config:
+                  shellDialect: pwsh
+                  timeoutMs: 300000
+              - id: persistent-pwsh
+                name: '@deepseek-ai/dsh-tool-pwsh-persistent'
+                disabled: !!js process.platform !== 'win32'
+                config:
+                  timeoutMs: 300000
+              - id: terminal-bash
+                name: '@deepseek-ai/dsh-terminal-bash'
+                disabled: !!js process.platform === 'win32'
+                config:
+                  timeoutMs: 300000
+              - id: persistent-bash
+                name: '@deepseek-ai/dsh-tool-bash-persistent'
+                disabled: !!js process.platform === 'win32'
+                config:
+                  timeoutMs: 300000
+
+          # 上下文压缩：长任务必须，否则触顶后赛道直接失败
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+
+          # 明确不挂：
+          #   dsh-tool-subagent / dsh-tool-subagent-control
+          #   dsh-tool-workflow / dsh-workflow-ptc
+          #   dsh-tool-agent-team
+          #   dsh-tool-todo / dsh-timeline（会引入额外 tool，破坏工具集一致性）

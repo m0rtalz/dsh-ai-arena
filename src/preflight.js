@@ -6,7 +6,7 @@
  * @module src/preflight.js
  */
 
-import { access, constants, statfs } from 'node:fs/promises';
+import { access, constants, statfs, mkdir } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { validateTracks } from './catalog.js';
 
@@ -35,15 +35,37 @@ export async function preflight(ctx, run) {
   if (!run.baseDir || typeof run.baseDir !== 'string') {
     fatal.push({ code: 'BASE_DIR_MISSING', message: '基准目录未指定' });
   } else {
-    const exists = await writable(run.baseDir).catch(() => false);
-    if (!exists) {
-      // The base dir must exist; we create the run folder inside it, not the
-      // base itself, so a typo does not silently create a tree somewhere odd.
+    let ready = await writable(run.baseDir).catch(() => false);
+
+    // A missing base directory is not an error: users type a fresh path and
+    // expect the run to make it. Only a path that cannot be created — or that
+    // exists but is not writable — is fatal.
+    if (!ready) {
+      try {
+        await mkdir(run.baseDir, { recursive: true });
+        ready = await writable(run.baseDir);
+        if (ready) {
+          warnings.push({
+            code: 'BASE_DIR_CREATED',
+            message: `基准目录不存在，已创建：${run.baseDir}`,
+          });
+        }
+      } catch (err) {
+        fatal.push({
+          code: 'BASE_DIR_UNCREATABLE',
+          message: `无法创建基准目录 ${run.baseDir}：${err?.message ?? err}`,
+        });
+      }
+    }
+
+    if (!ready && !fatal.some((f) => f.code === 'BASE_DIR_UNCREATABLE')) {
       fatal.push({
         code: 'BASE_DIR_UNWRITABLE',
-        message: `基准目录不存在或不可写：${run.baseDir}`,
+        message: `基准目录不可写：${run.baseDir}`,
       });
-    } else {
+    }
+
+    if (ready) {
       try {
         const sf = await statfs(run.baseDir);
         const free = Number(sf.bavail) * Number(sf.bsize);
