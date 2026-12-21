@@ -234,14 +234,14 @@ ctx.tools.restrict(filter: ToolRestriction): () => void   // 只能移除，不�
 
 ## 3. 待验证清单（P0 必须先做掉）
 
-以下 8 项**尚未实测**，任何人都不得基于推测写代码。每项验证后把结论回写到本文 §1，并把「待验证」改成「已确认」。
+以下 8 项中，V1–V4 已在 P0 实测确认（✅），V5–V8 仍未验证。剩余项任何人不得基于推测写代码；每项验证后把结论回写到本文 §1。
 
 | # | 未知项 | 验证方式 | 影响 |
 |---|---|---|---|
-| V1 | `sidebar.panellist` 是否需要先占用 `sidebar.panel.icon` factory | `cordis_inspect` 查 factory 的 `listSubTree` 与 `registerFactory`；读 `dsh-client-ui-*` 中已注册该 slot 的包源码 | 侧栏入口能否出现 |
-| V2 | `ctx.layout.selectPanel('ai-arena')` 是否接受任意字符串 | `cordis_inspect` 查 `MainPanelId` 类型定义 | 点图标能否切到全屏页 |
-| V3 | `main` slot 注册后是否自带面板外框（标题栏、padding） | 装一个最小占位组件实测截图 | 页面布局从哪层开始画 |
-| V4 | `ctx.tools.register` 的 `ToolDefinition` 完整字段 | `cordis_inspect` 读 `dsh-tools` 源码或 README | 工具能否被模型调用 |
+| V1 | ~~`sidebar.panellist` 是否需要先占用 `sidebar.panel.icon` factory~~ | **已确认：不需要**。直接 `ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name, id, order, label }, Icon))` 即可，`dsh-purge-community` 与本插件均实测生效 | ✅ |
+| V2 | `ctx.layout.selectPanel('ai-arena')` 是否接受任意字符串 | **实测：不需要调用**。点侧栏条目时 sidebar owner 自行 dispatch `main` 的 key，插件无需主动 selectPanel | ✅ |
+| V3 | `main` slot 注册后是否自带面板外框（标题栏、padding） | 已能看到页面，但外框细节仍需按实际观感微调 | 部分确认 |
+| V4 | `ctx.tools.register` 的 `ToolDefinition` 完整字段 | **已确认必须含 `output: { schema, render, presentationMeta? }`**，否则 `TypeError: tool "x" must declare output`。P0 已移除工具注册，P3 再按此格式接 | ✅ |
 | V5 | `sessionProjections.register` 的 `wire` 必填形态与 Client 读取方式 | 读 `dsh-session-projection` 源码；找一个已注册 `wire.view` 的官方包对照 | 实时数字实现路径 |
 | V6 | `ctx.agents.create()` 的会话在 `meta.cwd` 落在已注册 workspace 目录下时，是否自动进入该 workspace 的 `sessionIds` | 建一个 workspace，再在该目录下 create 一个 agent，读 `ws.sessionIds` | 侧栏归组方式：自动则什么都不用做，否则要显式 `attachSession` |
 | V7 | 同一 provider 多条赛道同时出发时的 429 表现，以及 `llm/stream` 上能否拿到 provider 维度做退避 | 并发起 3 条同 provider 赛道，观察错误码与重试次数 | C1b 的限流对策是否成立 |
@@ -987,8 +987,60 @@ node --check client.js
 10. **`assistant/message` 可能没有 `usage`**（中断、错误）。折叠时要容错，不要把 undefined 当 0 累加。
 11. **同 provider 多赛道会撞 429**。"同时出发"是产品约束，不能为了避坑全局串行；只在 `llm/stream` 上按 provider 做请求级退避。
 12. **不限时是真的不限**。`perTrackTimeoutMs: null` 时不要偷偷套一个默认 deadline，否则长任务会被莫名切断。
-11. **`locale` 注册的 ns 要和 `bind` 一致**，否则全是 key 原文。
-12. **`icon.svg` 只需 256 KiB 内**，但必须在 package 内、不能是符号链接外指。
+13. **`icon.svg` 只需 256 KiB 内**，但必须在 package 内、不能是符号链接外指。
+
+### 首次实现实测到的三个坑（P0 踩过，别再踩）
+
+这三个都是「读了 API 表面，但没读够上下文」造成的，都会让插件**静默失效**——不报错、不崩溃，只是什么都不发生。
+
+14. **`export const Config` 必须是 schemastery schema，不能是普通对象**
+
+    ```js
+    // ❌ 报 TypeError: Cannot read properties of undefined (reading 'validate')
+    export const Config = { pricingEnabled: { type: 'boolean', default: true } };
+    ```
+
+    用普通对象会在激活期炸掉整行。而且 `@deepseek-ai/schemastery` **不在 profile 里**，其他插件是把它当真实依赖装的。若不想多一个包依赖，就别导出 `Config`，把行配置当普通对象防御性读取。
+
+15. **`webServer` 必须走嵌套 `ctx.inject`，不能在 `apply` 里一次性 `ctx.get`**
+
+    ```js
+    // ❌ 插件加载早于 webServer 被提供，读到 undefined，注册函数静默空转
+    const webServer = ctx.get('webServer');
+    if (!webServer) return () => {};
+
+    // ✅ 嵌套 fiber 会挂起等待，服务替换时还会重跑
+    ctx.inject(['webServer'], (scoped) => {
+      scoped.effect(() => registerRoutes(scoped, service), 'routes');
+    });
+    ```
+
+    症状：所有 HTTP 路由 404，日志里只有一行 `webServer unavailable`。注意 DSH 的默认认证层会先返回 401，很容易被误读成「路由已注册」。
+
+    路由注册本身要带 `kind` 与 `auth`：`{ kind: 'exact' | 'prefix', path, auth: 'required', handler }`。
+
+16. **`ctx.locale.bind(ns)` 返回的是翻译函数，不是键值对象**
+
+    ```js
+    const t = ctx.locale.bind(ns);
+    t('title')   // ✅ 返回字符串
+    t.title      // ❌ undefined
+    ```
+
+    写成属性访问不会报错，只会让每个文案都是 `undefined`——页面成功挂载、成功渲染，然后一片空白。
+
+    另外字典的值**必须是字符串**。把带插值的文案写成函数（`filesCount: (n) => ...`）会在取值后拿到函数对象，调用时报 `is not a function`：
+
+    ```
+    TypeError: t.filesCount is not a function
+    slot.crashed {"slot":"main","abdicated":true}
+    ```
+
+    正确做法是拆成「前缀 key + 尾串 key」，在调用点拼接。
+
+17. **`ctx.slots.register` 的 slot 崩溃会让整个面板放弃渲染**
+
+    日志里 `slot.crashed ... abdicated: true` 表示该 slot 主动让位，页面显示为空白或占位错误。任何组件异常都该在组件内包 error boundary，否则单块崩溃会让整页消失。
 
 ---
 
