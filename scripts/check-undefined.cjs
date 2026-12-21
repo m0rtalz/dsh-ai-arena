@@ -27,6 +27,15 @@ const BUILTINS = new Set([
   'TextEncoder', 'TextDecoder', 'Buffer', 'BigInt', 'Intl',
   'Reflect', 'Proxy', 'globalThis', 'undefined', 'NaN', 'Infinity',
   'arguments', 'eval', 'Function', 'AggregateError', 'WeakRef', 'FinalizationRegistry',
+  'DOMPoint', 'DOMRect', 'Element', 'Node', 'Event', 'CustomEvent', 'Image',
+]);
+
+// CSS functions can appear inside template-literal holes (inline styles), where
+// the scanner sees them as code. They are not JavaScript calls.
+const CSS_FUNCS = new Set([
+  'calc', 'var', 'rgba', 'rgb', 'hsl', 'hsla', 'min', 'max', 'clamp',
+  'translate', 'translateX', 'translateY', 'scale', 'rotate', 'minmax', 'repeat',
+  'brightness', 'color-mix', 'linear-gradient', 'radial-gradient', 'cubic-bezier',
 ]);
 
 // Language keywords that are followed by `(` but are not calls.
@@ -198,8 +207,11 @@ function collectParams(list, into) {
       continue;
     }
 
-    // Plain binding, possibly with a default: `name` or `name = 1`.
-    const bare = part.split('=')[0].replace(/[\r\n\t ]/g, '');
+    // Plain binding, possibly with a default or an alias:
+    // `name`, `name = 1`, or `{ a: local }` split into its `a: local` member.
+    let bare = part;
+    if (bare.includes(':')) bare = bare.split(':').slice(1).join(':');
+    bare = bare.split('=')[0].replace(/[\r\n\t ]/g, '').replace(/^\.\.\./, '');
     if (/^[A-Za-z_$][\w$]*$/.test(bare)) into.add(bare);
   }
 }
@@ -240,7 +252,7 @@ function analyze(file) {
   const problems = [];
   for (const m of src.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(/g)) {
     const name = m[1];
-    if (declared.has(name) || BUILTINS.has(name) || KEYWORDS.has(name)) continue;
+    if (declared.has(name) || BUILTINS.has(name) || KEYWORDS.has(name) || CSS_FUNCS.has(name)) continue;
 
     // Method shorthand: `name(args) {` defines rather than calls.
     const after = src.slice(m.index + m[0].length, m.index + m[0].length + 300);

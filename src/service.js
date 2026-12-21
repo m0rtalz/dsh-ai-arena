@@ -280,5 +280,6 @@ function publicTrack(t) {
     artifacts: t.artifacts ?? null,
     context: t.context ?? null,
     inputIntegrity: t.inputIntegrity ?? null,
+    steps: t.steps ?? [],
   };
 }

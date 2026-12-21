@@ -108,6 +108,16 @@ window.__ModuleLoader__.load({
         attach_perfect: '副本 digest 一致',
         provider: 'provider',
         model: 'model',
+        tipTitle: '第 {turn} 轮 · 第 {step} 步（共 {total} 步）',
+        tipCum: '累计',
+        tipReasoning: '推理',
+        tipSum: '合计',
+        tipSteps: '步数',
+        tipDur: '耗时',
+        tipStart: '开始',
+        tipEnd: '结束',
+        tipCost: '估算成本',
+        stepsUnit: '步',
       },
       en: {
         nav: 'AI Arena',
@@ -186,6 +196,16 @@ window.__ModuleLoader__.load({
         attach_perfect: 'copies match',
         provider: 'provider',
         model: 'model',
+        tipTitle: 'Turn {turn} · step {step} of {total}',
+        tipCum: 'cum',
+        tipReasoning: 'reasoning',
+        tipSum: 'total',
+        tipSteps: 'steps',
+        tipDur: 'duration',
+        tipStart: 'start',
+        tipEnd: 'end',
+        tipCost: 'est. cost',
+        stepsUnit: 'steps',
       },
     };
 
@@ -265,6 +285,20 @@ window.__ModuleLoader__.load({
         color:var(--dsw-alias-text-secondary,#a1a1aa);display:flex;gap:8px;align-items:baseline}
       .arena-panel h3 .hint{font-weight:400;font-size:10.5px;
         color:var(--dsw-alias-text-tertiary,#6e6e78);margin-left:auto}
+      .arena-chart{position:relative;flex:1;min-height:0;display:flex}
+      .arena-chart > svg{display:block;width:100%;height:100%}
+      .arena-tip{position:absolute;z-index:8;pointer-events:none;min-width:120px;max-width:340px;
+        background:var(--dsw-alias-bg-overlay,#27272c);
+        border:1px solid var(--dsw-alias-border-default,#3a3a41);border-radius:8px;
+        padding:7px 10px;font-size:11px;line-height:1.65;
+        box-shadow:0 6px 22px rgba(0,0,0,.38);color:var(--dsw-alias-text-primary,#ededf0)}
+      .arena-tip .tt{font-weight:600;margin-bottom:2px;white-space:nowrap}
+      .arena-tip .tl{display:flex;align-items:center;gap:6px;white-space:nowrap}
+      .arena-tip .tl .dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+      .arena-tip .tl .nm{color:var(--dsw-alias-text-secondary,#a1a1aa);margin-right:2px}
+      .arena-tip .tl .kv{font-variant-numeric:tabular-nums}
+      .arena-tip .tl .k{color:var(--dsw-alias-text-tertiary,#6e6e78)}
+      .arena-tip .tl .v{font-variant-numeric:tabular-nums}
       .arena-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10.5px;margin-top:6px;
         color:var(--dsw-alias-text-tertiary,#6e6e78)}
       .arena-legend span{display:inline-flex;align-items:center;gap:4px}
@@ -539,15 +573,154 @@ window.__ModuleLoader__.load({
       );
     }
 
-    // ───────────────────────────────────────────── charts (hand-rolled SVG)
-    const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec4ce'];
+const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec4ce'];
 
     function hueFor(i) {
       return TRACK_HUES[i % TRACK_HUES.length];
     }
 
+        // ── chart data helpers ───────────────────────────────────────────
+
+    /** Per-step series for a track, falling back to one synthetic point. */
+    function stepsOf(track) {
+      const list = Array.isArray(track.steps) ? track.steps : [];
+      if (list.length) return list;
+      const u = track.usage || {};
+      if ((u.output ?? 0) > 0 || (u.input ?? 0) > 0) {
+        const ms = track.startedAt && track.endedAt ? track.endedAt - track.startedAt : null;
+        return [
+          {
+            ordinal: 1,
+            turn: 1,
+            step: 1,
+            startedAt: track.startedAt,
+            endedAt: track.endedAt,
+            ms,
+            usage: {
+              input: u.input ?? 0,
+              output: u.output ?? 0,
+              cacheRead: u.cacheRead ?? 0,
+              cacheWrite: u.cacheWrite ?? 0,
+              reasoning: u.reasoning ?? 0,
+            },
+            toolCalls: u.toolCalls ?? 0,
+            toolErrors: u.toolErrors ?? 0,
+          },
+        ];
+      }
+      return [];
+    }
+
+    /** Running output total at each step, plus the step's own output. */
+    function cumulativeSeries(track) {
+      let cumOut = 0;
+      return stepsOf(track).map((s) => {
+        const out = s.usage?.output ?? 0;
+        cumOut += out;
+        return {
+          ordinal: s.ordinal,
+          turn: s.turn,
+          step: s.step,
+          ms: s.ms,
+          out,
+          cumOut,
+        };
+      });
+    }
+
+    function fmtDur(ms) {
+      if (ms === null || ms === undefined) return '—';
+      if (ms < 1000) return `${Math.max(0, Math.round(ms))}ms`;
+      if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`;
+      const m = Math.floor(ms / 60000);
+      const s = Math.round((ms % 60000) / 1000);
+      return `${m}m${String(s).padStart(2, '0')}s`;
+    }
+
+    /**
+     * Tooltip title: "第 11 轮 · 第 67 步（共 82 步）".
+     *
+     * `total` is the highest step number reached in that same turn, which is
+     * what the reader is counting along — not the run's total step count,
+     * which would include other turns.
+     */
+    function tipTitle(t, turn, step, total) {
+      return t('tipTitle')
+        .replace('{turn}', String(turn))
+        .replace('{step}', String(step))
+        .replace('{total}', String(total));
+    }
+
+    /** Highest step number in one turn, from a cumulative series. */
+    function turnMaxStep(pts, turn) {
+      let m = 0;
+      for (const p of pts) if (p.turn === turn && p.step > m) m = p.step;
+      return m;
+    }
+
+    /** Place a tooltip beside the pointer, flipping when near an edge. */
+    function tipStyle(tip) {
+      const flipX = tip.x > (tip.cw ?? 0) * 0.58;
+      const flipY = tip.y > (tip.ch ?? 0) * 0.55;
+      return {
+        left: tip.x,
+        top: tip.y,
+        transform: `translate(${flipX ? 'calc(-100% - 14px)' : '14px'}, ${
+          flipY ? 'calc(-100% - 14px)' : '14px'
+        })`,
+      };
+    }
+
+    function pointerPos(e, wrapRef) {
+      const r = wrapRef.current ? wrapRef.current.getBoundingClientRect() : null;
+      return {
+        x: e.clientX - (r ? r.left : 0),
+        y: e.clientY - (r ? r.top : 0),
+        cw: r ? r.width : 0,
+        ch: r ? r.height : 0,
+      };
+    }
+
+    /** Map a pointer event to the SVG's own viewBox coordinates. */
+    function svgPoint(svg, clientX, clientY) {
+      try {
+        const m = svg.getScreenCTM();
+        if (!m) return null;
+        const p = new DOMPoint(clientX, clientY).matrixTransform(m.inverse());
+        return { x: p.x, y: p.y };
+      } catch {
+        return null;
+      }
+    }
+
+    function Tip({ tip }) {
+      if (!tip) return null;
+      return h(
+        'div',
+        { className: 'arena-tip', style: tipStyle(tip) },
+        tip.title ? h('div', { className: 'tt' }, tip.title) : null,
+        (tip.rows || []).map((r, i) =>
+          h(
+            'div',
+            { className: 'tl', key: i },
+            r.color ? h('span', { className: 'dot', style: { background: r.color } }) : null,
+            h('span', { className: 'kv' }, r.text),
+          ),
+        ),
+      );
+    }
+
+    // ───────────────────────────────────────────── charts (hand-rolled SVG)
+
     function TokenTrend({ tracks, t }) {
-      const withData = tracks.filter((x) => (x.usage?.output ?? 0) > 0);
+      const [hover, setHover] = useState(null);
+      const wrapRef = useRef(null);
+      const svgRef = useRef(null);
+
+      const series = tracks
+        .map((x, i) => ({ track: x, color: hueFor(i), pts: cumulativeSeries(x) }))
+        .filter((s) => s.pts.length > 0);
+
       const W = 600;
       const H = 190;
       const padL = 44;
@@ -555,113 +728,177 @@ window.__ModuleLoader__.load({
       const iw = W - padL - 8;
       const ih = H - padB - 8;
 
-      const maxOut = Math.max(...withData.map((x) => x.usage?.output ?? 0), 0);
-      const scale = niceScale(maxOut, 4);
+      const maxCum = Math.max(...series.map((s) => s.pts[s.pts.length - 1].cumOut), 0);
+      const scale = niceScale(maxCum, 4);
       const { step, top } = scale;
 
-      // X axis: the deepest step count across tracks, also snapped to a nice
-      // number so the labels are readable integers.
-      const maxSteps = Math.max(...withData.map((x) => x.usage?.steps ?? 0), 0);
-      const stepAxis = niceScale(maxSteps, 4);
+      const maxOrd = Math.max(...series.map((s) => s.pts[s.pts.length - 1].ordinal), 0);
+      const xAxis = niceScale(Math.max(1, maxOrd), 4);
+      const xTop = Math.max(xAxis.top, maxOrd || 1);
 
-      return h(
-        'svg',
-        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-        Array.from({ length: scale.ticks + 1 }, (_, i) => {
-          const y = 8 + ih - (ih * i) / scale.ticks;
-          const v = step * i;
-          return h(
-            Fragment,
-            { key: `g${i}` },
-            i > 0 &&
-              h('line', {
-                x1: padL,
-                y1: y,
-                x2: padL + iw,
-                y2: y,
-                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-                strokeDasharray: '3 4',
-              }),
-            h(
-              'text',
-              {
-                x: padL - 7,
-                y,
-                textAnchor: 'end',
-                fontSize: 9,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                fontFamily: 'Consolas,monospace',
-              },
-              fmtAxis(v),
+      const xOf = (ord) => padL + (iw * ord) / xTop;
+      const yOf = (v) => 8 + ih - ih * Math.min(v / top, 1);
+
+      const hitsAt = (k) =>
+        series
+          .map((s) => ({ color: s.color, track: s.track, pts: s.pts, point: s.pts.find((p) => p.ordinal === k) }))
+          .filter((s) => s.point);
+
+      let tip = null;
+      if (hover) {
+        const hits = hitsAt(hover.k);
+        const first = hits[0];
+        if (first) {
+          tip = {
+            ...hover,
+            title: tipTitle(
+              t,
+              first.point.turn,
+              first.point.step,
+              turnMaxStep(first.pts, first.point.turn),
             ),
+            rows: hits.map((s) => ({
+              color: s.color,
+              text: `${shortLabel(s.track.modelName ?? s.track.model, 20)} · ${t('tipCum')} ${fmtK(s.point.cumOut)} · ${fmtDur(s.point.ms)}`,
+            })),
+          };
+        }
+      }
+
+      const children = [];
+
+      // Horizontal grid + y labels.
+      for (let i = 0; i <= scale.ticks; i += 1) {
+        const y = 8 + ih - (ih * i) / scale.ticks;
+        const v = step * i;
+        if (i > 0) {
+          children.push(
+            h('line', {
+              key: `gy${i}`,
+              x1: padL,
+              y1: y,
+              x2: padL + iw,
+              y2: y,
+              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+              strokeDasharray: '3 4',
+            }),
           );
-        }),
+        }
+        children.push(
+          h(
+            'text',
+            {
+              key: `yl${i}`,
+              x: padL - 7,
+              y,
+              textAnchor: 'end',
+              fontSize: 9,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              fontFamily: 'Consolas,monospace',
+            },
+            fmtAxis(v),
+          ),
+        );
+      }
+
+      // Axes.
+      children.push(
         h('line', {
+          key: 'axisY',
           x1: padL,
           y1: 8,
           x2: padL,
           y2: 8 + ih,
           stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
+      );
+      children.push(
         h('line', {
+          key: 'axisX',
           x1: padL,
           y1: 8 + ih,
           x2: padL + iw,
           y2: 8 + ih,
           stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
-        // X ticks in step units, so the axis always has labels.
-        Array.from({ length: stepAxis.ticks + 1 }, (_, i) => {
-          const x = padL + (iw * i) / stepAxis.ticks;
-          return h(
+      );
+
+      // X ticks in step ordinals.
+      for (let i = 0; i <= xAxis.ticks; i += 1) {
+        const v = xAxis.step * i;
+        children.push(
+          h(
             'text',
             {
-              key: `x${i}`,
-              x,
+              key: `xl${i}`,
+              x: xOf(v),
               y: 8 + ih + 11,
               textAnchor: 'middle',
               fontSize: 9,
               fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
               fontFamily: 'Consolas,monospace',
             },
-            String(Math.round(stepAxis.step * i)),
-          );
-        }),
-        withData.map((x, idx) => {
-          // The log gives us no per-step series in this version, so the line is
-          // the running total flattened across steps: honest about shape, not
-          // pretending to know the curve.
-          const steps = Math.max(1, x.usage.steps ?? 1);
-          const spanSteps = Math.max(stepAxis.top, steps);
-          const pts = [];
-          for (let s = 0; s <= steps; s += 1) {
-            const px = padL + (iw * s) / spanSteps;
-            const py = 8 + ih - ih * Math.min((x.usage.output * s) / steps / top, 1);
-            pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
-          }
-          const color = hueFor(tracks.indexOf(x));
-          return h(
-            Fragment,
-            { key: x.id },
-            h('polyline', {
-              points: pts.join(' '),
-              fill: 'none',
-              stroke: color,
-              strokeWidth: 2,
-              strokeLinejoin: 'round',
-              strokeLinecap: 'round',
-            }),
+            fmtAxis(v),
+          ),
+        );
+      }
+
+      // Series lines + endpoint dots.
+      for (const s of series) {
+        const pts = [[xOf(0), yOf(0)]];
+        for (const p of s.pts) pts.push([xOf(p.ordinal), yOf(p.cumOut)]);
+        const last = pts[pts.length - 1];
+        children.push(
+          h('polyline', {
+            key: `line-${s.track.id}`,
+            points: pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '),
+            fill: 'none',
+            stroke: s.color,
+            strokeWidth: 2,
+            strokeLinejoin: 'round',
+            strokeLinecap: 'round',
+          }),
+        );
+        children.push(
+          h('circle', { key: `end-${s.track.id}`, cx: last[0], cy: last[1], r: 2.8, fill: s.color }),
+        );
+      }
+
+      // Hover crosshair + highlighted points.
+      if (hover) {
+        const hits = hitsAt(hover.k);
+        children.push(
+          h('line', {
+            key: 'crosshair',
+            x1: xOf(hover.k),
+            y1: 8,
+            x2: xOf(hover.k),
+            y2: 8 + ih,
+            stroke: 'var(--dsw-alias-text-secondary,#a1a1aa)',
+            strokeDasharray: '2 3',
+            opacity: 0.75,
+          }),
+        );
+        for (const s of hits) {
+          children.push(
             h('circle', {
-              cx: pts.length ? pts[pts.length - 1].split(',')[0] : padL,
-              cy: pts.length ? pts[pts.length - 1].split(',')[1] : 8 + ih,
-              r: 2.8,
-              fill: color,
+              key: `hp-${s.track.id}`,
+              cx: xOf(hover.k),
+              cy: yOf(s.point.cumOut),
+              r: 3.4,
+              fill: s.color,
+              stroke: 'var(--dsw-alias-bg-raised,#202024)',
+              strokeWidth: 1.5,
             }),
           );
-        }),
+        }
+      }
+
+      children.push(
         h(
           'text',
           {
+            key: 'axisName',
             x: padL + iw / 2,
             y: H - 6,
             textAnchor: 'middle',
@@ -671,9 +908,48 @@ window.__ModuleLoader__.load({
           t('axisStep'),
         ),
       );
+
+      // Transparent hit area: maps the pointer to the nearest step ordinal.
+      children.push(
+        h('rect', {
+          key: 'hit',
+          x: padL,
+          y: 8,
+          width: iw,
+          height: ih,
+          fill: 'transparent',
+          pointerEvents: 'all',
+          style: { cursor: 'crosshair' },
+          onMouseMove: (e) => {
+            const svg = svgRef.current;
+            if (!svg) return;
+            const p = svgPoint(svg, e.clientX, e.clientY);
+            if (!p) return;
+            const ord = Math.round(((p.x - padL) / iw) * xTop);
+            const k = Math.max(1, Math.min(maxOrd || 1, ord));
+            if (!hitsAt(k).length) return;
+            setHover({ k, ...pointerPos(e, wrapRef) });
+          },
+          onMouseLeave: () => setHover(null),
+        }),
+      );
+
+      return h(
+        'div',
+        { className: 'arena-chart', ref: wrapRef },
+        h(
+          'svg',
+          { viewBox: `0 0 ${W} ${H}`, ref: svgRef, style: { width: '100%', flex: 1, minHeight: 0 } },
+          children,
+        ),
+        h(Tip, { tip }),
+      );
     }
 
-    function TokenComposition({ tracks }) {
+    function TokenComposition({ tracks, t }) {
+      const [hover, setHover] = useState(null);
+      const wrapRef = useRef(null);
+
       const items = tracks.filter((x) => (x.usage?.input ?? 0) + (x.usage?.output ?? 0) > 0);
       const W = 300;
       const H = 190;
@@ -695,76 +971,140 @@ window.__ModuleLoader__.load({
       const slot = iw / Math.max(1, items.length);
       const bw = Math.min(34, slot * 0.54);
 
-      return h(
-        'svg',
-        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-        Array.from({ length: scale.ticks + 1 }, (_, i) => {
-          const y = 8 + ih - (ih * i) / scale.ticks;
-          return h(
-            Fragment,
-            { key: `c${i}` },
-            i > 0 &&
-              h('line', {
-                x1: padL,
-                y1: y,
-                x2: padL + iw,
-                y2: y,
-                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-                strokeDasharray: '3 4',
-              }),
-            h(
-              'text',
-              {
-                x: padL - 6,
-                y,
-                textAnchor: 'end',
-                fontSize: 8.5,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                fontFamily: 'Consolas,monospace',
-              },
-              fmtAxis(step * i),
-            ),
+      let tip = null;
+      if (hover) {
+        const x = items[hover.i];
+        if (x) {
+          const u = x.usage || {};
+          const rows = [];
+          if (u.cacheRead) rows.push({ color: TYPE[0][0], text: `${t('cacheRead')} ${fmtK(u.cacheRead)}` });
+          if (u.input) rows.push({ color: TYPE[1][0], text: `${t('input')} ${fmtK(u.input)}` });
+          if (u.output) rows.push({ color: TYPE[2][0], text: `${t('output')} ${fmtK(u.output)}` });
+          if (u.reasoning) rows.push({ color: null, text: `${t('tipReasoning')} ${fmtK(u.reasoning)}` });
+          rows.push({ color: null, text: `${t('tipSum')} ${fmtK(total(x))} · ${t('tipSteps')} ${u.steps ?? 0}` });
+          tip = { ...hover, title: x.modelName ?? x.model, rows };
+        }
+      }
+
+      const children = [];
+
+      for (let i = 0; i <= scale.ticks; i += 1) {
+        const y = 8 + ih - (ih * i) / scale.ticks;
+        if (i > 0) {
+          children.push(
+            h('line', {
+              key: `cg${i}`,
+              x1: padL,
+              y1: y,
+              x2: padL + iw,
+              y2: y,
+              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+              strokeDasharray: '3 4',
+            }),
           );
-        }),
+        }
+        children.push(
+          h(
+            'text',
+            {
+              key: `cl${i}`,
+              x: padL - 6,
+              y,
+              textAnchor: 'end',
+              fontSize: 8.5,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              fontFamily: 'Consolas,monospace',
+            },
+            fmtAxis(step * i),
+          ),
+        );
+      }
+
+      children.push(
         h('line', {
+          key: 'caxis',
           x1: padL,
           y1: 8 + ih,
           x2: padL + iw,
           y2: 8 + ih,
           stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
-        items.map((x, i) => {
-          const cx = padL + slot * (i + 0.5) - bw / 2;
-          let cur = 8 + ih;
-          return h(
-            Fragment,
-            { key: `b${x.id}` },
-            TYPE.map(([color, key]) => {
-              const val = x.usage?.[key] ?? 0;
-              if (!val) return null;
-              const hh = (ih * val) / top;
-              const y = cur - hh;
-              cur = y;
-              return h('rect', { key, x: cx, y, width: bw, height: hh, fill: color, rx: 1.5 });
+      );
+
+      items.forEach((x, i) => {
+        const cx = padL + slot * (i + 0.5) - bw / 2;
+        let cur = 8 + ih;
+        const dim = hover && hover.i !== i;
+        for (const [color, key] of TYPE) {
+          const val = x.usage?.[key] ?? 0;
+          if (!val) continue;
+          const hh = (ih * val) / top;
+          const y = cur - hh;
+          cur = y;
+          children.push(
+            h('rect', {
+              key: `b${x.id}-${key}`,
+              x: cx,
+              y,
+              width: bw,
+              height: hh,
+              fill: color,
+              rx: 1.5,
+              opacity: dim ? 0.55 : 1,
             }),
-            h(
-              'text',
-              {
-                x: cx + bw / 2,
-                y: 8 + ih + 11,
-                textAnchor: 'middle',
-                fontSize: 9,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                fontFamily: 'Consolas,monospace',
-              },
-              shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
-            ),
           );
-        }),
+        }
+        children.push(
+          h(
+            'text',
+            {
+              key: `bl${x.id}`,
+              x: cx + bw / 2,
+              y: 8 + ih + 11,
+              textAnchor: 'middle',
+              fontSize: 9,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              fontFamily: 'Consolas,monospace',
+            },
+            shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
+          ),
+        );
+      });
+
+      // Full-slot hit areas so a thin bar is still easy to hover.
+      items.forEach((x, i) => {
+        children.push(
+          h('rect', {
+            key: `hit-${x.id}`,
+            x: padL + slot * i,
+            y: 8,
+            width: slot,
+            height: ih,
+            fill: 'transparent',
+            pointerEvents: 'all',
+            style: { cursor: 'pointer' },
+            onMouseMove: (e) => setHover({ i, ...pointerPos(e, wrapRef) }),
+            onMouseLeave: () => setHover(null),
+          }),
+        );
+      });
+
+      return h(
+        'div',
+        { className: 'arena-chart', ref: wrapRef },
+        h(
+          'svg',
+          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+          children,
+        ),
+        h(Tip, { tip }),
       );
     }
 
     function Timeline({ tracks, t }) {
+      const [hover, setHover] = useState(null);
+      const wrapRef = useRef(null);
+
       const W = 600;
       const H = 168;
       const padL = 82;
@@ -780,104 +1120,151 @@ window.__ModuleLoader__.load({
       const span = Math.max(1, t1 - t0);
       const rh = ih / Math.max(1, tracks.length);
 
-      // Four evenly spaced time ticks, labelled with the elapsed time they
-      // mark. Previously the axis had no labels at all, so a bar's length
-      // carried no meaning.
       const tickCount = 4;
 
-      return h(
-        'svg',
-        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-        Array.from({ length: tickCount + 1 }, (_, i) => {
-          const x = padL + (iw * i) / tickCount;
-          const elapsed = (span * i) / tickCount;
-          return h(
-            Fragment,
-            { key: `tg${i}` },
-            i > 0 &&
-              h('line', {
-                x1: x,
-                y1: 10,
-                x2: x,
-                y2: 10 + ih,
-                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-                strokeDasharray: '3 4',
-              }),
-            h(
-              'text',
-              {
-                key: `tt${i}`,
-                x,
-                y: 10 + ih + 12,
-                textAnchor: 'middle',
-                fontSize: 9,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                fontFamily: 'Consolas,monospace',
-              },
-              fmtAxisTime(elapsed),
-            ),
+      let tip = null;
+      if (hover) {
+        const x = tracks[hover.i];
+        if (x) {
+          const wallMs = x.startedAt ? (x.endedAt ?? Date.now()) - x.startedAt : null;
+          const rows = [
+            { color: hueFor(hover.i), text: `${t(x.status) ?? x.status}` },
+            { color: null, text: `${t('tipDur')} ${fmtDur(wallMs)}` },
+          ];
+          if (x.startedAt) rows.push({ color: null, text: `${t('tipStart')} +${fmtDur(x.startedAt - t0)}` });
+          if (x.endedAt) rows.push({ color: null, text: `${t('tipEnd')} +${fmtDur(x.endedAt - t0)}` });
+          rows.push({ color: null, text: `${t('tipSteps')} ${x.usage?.steps ?? 0} · ${t('output')} ${fmtK(x.usage?.output)}` });
+          tip = { ...hover, title: x.modelName ?? x.model, rows };
+        }
+      }
+
+      const children = [];
+
+      for (let i = 0; i <= tickCount; i += 1) {
+        const x = padL + (iw * i) / tickCount;
+        const elapsed = (span * i) / tickCount;
+        if (i > 0) {
+          children.push(
+            h('line', {
+              key: `tg${i}`,
+              x1: x,
+              y1: 10,
+              x2: x,
+              y2: 10 + ih,
+              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+              strokeDasharray: '3 4',
+            }),
           );
-        }),
+        }
+        children.push(
+          h(
+            'text',
+            {
+              key: `tt${i}`,
+              x,
+              y: 10 + ih + 12,
+              textAnchor: 'middle',
+              fontSize: 9,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              fontFamily: 'Consolas,monospace',
+            },
+            fmtAxisTime(elapsed),
+          ),
+        );
+      }
+
+      children.push(
         h('line', {
+          key: 'taxis',
           x1: padL,
           y1: 10 + ih,
           x2: padL + iw,
           y2: 10 + ih,
           stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
-        tracks.map((x, i) => {
-          const y = 10 + rh * i + rh / 2;
-          const color = hueFor(i);
-          const sx = x.startedAt ? padL + (iw * (x.startedAt - t0)) / span : padL;
-          const ex = x.startedAt
-            ? padL + (iw * ((x.endedAt ?? Date.now()) - t0)) / span
-            : padL;
-          const bw = Math.max(3, ex - sx);
-          const wallMs = x.startedAt ? (x.endedAt ?? Date.now()) - x.startedAt : null;
-          return h(
-            Fragment,
-            { key: `tl${x.id}` },
+      );
+
+      tracks.forEach((x, i) => {
+        const y = 10 + rh * i + rh / 2;
+        const color = hueFor(i);
+        const sx = x.startedAt ? padL + (iw * (x.startedAt - t0)) / span : padL;
+        const ex = x.startedAt
+          ? padL + (iw * ((x.endedAt ?? Date.now()) - t0)) / span
+          : padL;
+        const bw = Math.max(3, ex - sx);
+        const wallMs = x.startedAt ? (x.endedAt ?? Date.now()) - x.startedAt : null;
+        const dim = hover && hover.i !== i;
+
+        children.push(
+          h(
+            'text',
+            {
+              key: `tn${x.id}`,
+              x: padL - 9,
+              y,
+              textAnchor: 'end',
+              fontSize: 9.5,
+              fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
+              fontFamily: 'Consolas,monospace',
+            },
+            (x.modelName ?? x.model).slice(0, 13),
+          ),
+        );
+        children.push(
+          h('rect', {
+            key: `tb${x.id}`,
+            x: sx,
+            y: y - 5.5,
+            width: bw,
+            height: 11,
+            rx: 3,
+            fill: color,
+            opacity: dim ? 0.35 : x.status === 'running' ? 0.55 : 0.9,
+          }),
+        );
+        if (wallMs !== null) {
+          const atEnd = sx + bw + 6 > padL + iw - 2;
+          children.push(
             h(
               'text',
               {
-                x: padL - 9,
+                key: `tw${x.id}`,
+                x: atEnd ? Math.min(sx + bw + 6, padL + iw - 2) : sx + bw + 6,
                 y,
-                textAnchor: 'end',
-                fontSize: 9.5,
-                fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
+                textAnchor: atEnd ? 'end' : 'start',
+                fontSize: 8.5,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
                 fontFamily: 'Consolas,monospace',
               },
-              (x.modelName ?? x.model).slice(0, 13),
+              fmtAxisTime(wallMs),
             ),
-            h('rect', {
-              x: sx,
-              y: y - 5.5,
-              width: bw,
-              height: 11,
-              rx: 3,
-              fill: color,
-              opacity: x.status === 'running' ? 0.55 : 0.9,
-            }),
-            // Duration next to the bar: the bar length alone is not readable
-            // when the span is dominated by one long track.
-            wallMs !== null &&
-              h(
-                'text',
-                {
-                  x: Math.min(sx + bw + 6, padL + iw - 2),
-                  y,
-                  textAnchor: sx + bw + 6 > padL + iw - 2 ? 'end' : 'start',
-                  fontSize: 8.5,
-                  fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                  fontFamily: 'Consolas,monospace',
-                },
-                fmtAxisTime(wallMs),
-              ),
           );
-        }),
+        }
+      });
+
+      // Row hit bands: hover anywhere on the row to read the track's timing.
+      tracks.forEach((x, i) => {
+        children.push(
+          h('rect', {
+            key: `th-${x.id}`,
+            x: padL,
+            y: 10 + rh * i,
+            width: iw,
+            height: rh,
+            fill: 'transparent',
+            pointerEvents: 'all',
+            style: { cursor: 'pointer' },
+            onMouseMove: (e) => setHover({ i, ...pointerPos(e, wrapRef) }),
+            onMouseLeave: () => setHover(null),
+          }),
+        );
+      });
+
+      children.push(
         h(
           'text',
           {
+            key: 'tname',
             x: padL + iw / 2,
             y: H - 4,
             textAnchor: 'middle',
@@ -887,9 +1274,23 @@ window.__ModuleLoader__.load({
           t('axisElapsed'),
         ),
       );
+
+      return h(
+        'div',
+        { className: 'arena-chart', ref: wrapRef },
+        h(
+          'svg',
+          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+          children,
+        ),
+        h(Tip, { tip }),
+      );
     }
 
     function CostBars({ tracks, t }) {
+      const [hover, setHover] = useState(null);
+      const wrapRef = useRef(null);
+
       const W = 300;
       const H = 150;
       const padL = 52;
@@ -903,29 +1304,33 @@ window.__ModuleLoader__.load({
       // placeholder value.
       if (priced.length === 0) {
         return h(
-          'svg',
-          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+          'div',
+          { className: 'arena-chart' },
           h(
-            'text',
-            {
-              x: W / 2,
-              y: H / 2 - 6,
-              textAnchor: 'middle',
-              fontSize: 11,
-              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-            },
-            t('noPriceAtAll'),
-          ),
-          h(
-            'text',
-            {
-              x: W / 2,
-              y: H / 2 + 12,
-              textAnchor: 'middle',
-              fontSize: 9,
-              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-            },
-            t('noPriceHint'),
+            'svg',
+            { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+            h(
+              'text',
+              {
+                x: W / 2,
+                y: H / 2 - 6,
+                textAnchor: 'middle',
+                fontSize: 11,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              },
+              t('noPriceAtAll'),
+            ),
+            h(
+              'text',
+              {
+                x: W / 2,
+                y: H / 2 + 12,
+                textAnchor: 'middle',
+                fontSize: 9,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              },
+              t('noPriceHint'),
+            ),
           ),
         );
       }
@@ -936,90 +1341,140 @@ window.__ModuleLoader__.load({
       const slot = iw / priced.length;
       const bw = Math.min(30, slot * 0.46);
 
-      return h(
-        'svg',
-        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-        Array.from({ length: scale.ticks + 1 }, (_, i) => {
-          const y = 8 + ih - (ih * i) / scale.ticks;
-          const v = step * i;
-          return h(
-            Fragment,
-            { key: `cg${i}` },
-            i > 0 &&
-              h('line', {
-                x1: padL,
-                y1: y,
-                x2: padL + iw,
-                y2: y,
-                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-                strokeDasharray: '3 4',
-              }),
-            h(
-              'text',
-              {
-                x: padL - 6,
-                y,
-                textAnchor: 'end',
-                fontSize: 8.5,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                fontFamily: 'Consolas,monospace',
-              },
-              fmtAxis(v, '$'),
-            ),
+      let tip = null;
+      if (hover) {
+        const x = priced[hover.i];
+        if (x) {
+          const u = x.usage || {};
+          tip = {
+            ...hover,
+            title: x.modelName ?? x.model,
+            rows: [
+              { color: hueFor(tracks.indexOf(x)), text: `${t('tipCost')} $${Number(x.cost.amount).toFixed(4)}` },
+              { color: null, text: `${t('input')} ${fmtK(u.input)} · ${t('output')} ${fmtK(u.output)}` },
+              { color: null, text: `${t('tipSteps')} ${u.steps ?? 0}` },
+            ],
+          };
+        }
+      }
+
+      const children = [];
+
+      for (let i = 0; i <= scale.ticks; i += 1) {
+        const y = 8 + ih - (ih * i) / scale.ticks;
+        const v = step * i;
+        if (i > 0) {
+          children.push(
+            h('line', {
+              key: `cg${i}`,
+              x1: padL,
+              y1: y,
+              x2: padL + iw,
+              y2: y,
+              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+              strokeDasharray: '3 4',
+            }),
           );
-        }),
+        }
+        children.push(
+          h(
+            'text',
+            {
+              key: `cl${i}`,
+              x: padL - 6,
+              y,
+              textAnchor: 'end',
+              fontSize: 8.5,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              fontFamily: 'Consolas,monospace',
+            },
+            fmtAxis(v, '$'),
+          ),
+        );
+      }
+
+      children.push(
         h('line', {
+          key: 'caxis',
           x1: padL,
           y1: 8 + ih,
           x2: padL + iw,
           y2: 8 + ih,
           stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
-        priced.map((x, i) => {
-          const cx = padL + slot * (i + 0.5) - bw / 2;
-          const hh = (ih * Number(x.cost.amount)) / top;
-          return h(
-            Fragment,
-            { key: `cb${x.id}` },
-            h('rect', {
-              x: cx,
-              y: 8 + ih - hh,
-              width: bw,
-              height: Math.max(2, hh),
-              rx: 2,
-              fill: hueFor(tracks.indexOf(x)),
-              opacity: 0.85,
-            }),
-            h(
-              'text',
-              {
-                x: cx + bw / 2,
-                y: 8 + ih - hh - 5,
-                textAnchor: 'middle',
-                fontSize: 8.5,
-                fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
-                fontFamily: 'Consolas,monospace',
-              },
-              fmtAxis(Number(x.cost.amount), '$'),
-            ),
-            h(
-              'text',
-              {
-                x: cx + bw / 2,
-                y: 8 + ih + 11,
-                textAnchor: 'middle',
-                fontSize: 9,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                fontFamily: 'Consolas,monospace',
-              },
-              shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
-            ),
-          );
-        }),
-        unpriced > 0 &&
+      );
+
+      priced.forEach((x, i) => {
+        const cx = padL + slot * (i + 0.5) - bw / 2;
+        const hh = (ih * Number(x.cost.amount)) / top;
+        const dim = hover && hover.i !== i;
+        children.push(
+          h('rect', {
+            key: `cb${x.id}`,
+            x: cx,
+            y: 8 + ih - hh,
+            width: bw,
+            height: Math.max(2, hh),
+            rx: 2,
+            fill: hueFor(tracks.indexOf(x)),
+            opacity: dim ? 0.5 : 0.85,
+          }),
+        );
+        children.push(
           h(
             'text',
             {
+              key: `cv${x.id}`,
+              x: cx + bw / 2,
+              y: 8 + ih - hh - 5,
+              textAnchor: 'middle',
+              fontSize: 8.5,
+              fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
+              fontFamily: 'Consolas,monospace',
+            },
+            fmtAxis(Number(x.cost.amount), '$'),
+          ),
+        );
+        children.push(
+          h(
+            'text',
+            {
+              key: `cn${x.id}`,
+              x: cx + bw / 2,
+              y: 8 + ih + 11,
+              textAnchor: 'middle',
+              fontSize: 9,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              fontFamily: 'Consolas,monospace',
+            },
+            shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
+          ),
+        );
+      });
+
+      priced.forEach((x, i) => {
+        children.push(
+          h('rect', {
+            key: `ch-${x.id}`,
+            x: padL + slot * i,
+            y: 8,
+            width: slot,
+            height: ih,
+            fill: 'transparent',
+            pointerEvents: 'all',
+            style: { cursor: 'pointer' },
+            onMouseMove: (e) => setHover({ i, ...pointerPos(e, wrapRef) }),
+            onMouseLeave: () => setHover(null),
+          }),
+        );
+      });
+
+      if (unpriced > 0) {
+        children.push(
+          h(
+            'text',
+            {
+              key: 'unpriced',
               x: W - 8,
               y: 12,
               textAnchor: 'end',
@@ -1028,6 +1483,18 @@ window.__ModuleLoader__.load({
             },
             `${unpriced} ${t('noPrice')}`,
           ),
+        );
+      }
+
+      return h(
+        'div',
+        { className: 'arena-chart', ref: wrapRef },
+        h(
+          'svg',
+          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+          children,
+        ),
+        h(Tip, { tip }),
       );
     }
 
@@ -1097,7 +1564,7 @@ window.__ModuleLoader__.load({
           { className: 'arena-mini' },
           h('span', null, fmtCost(track.cost)),
           h('span', null, fmtMs(wall)),
-          h('span', null, `${u.steps ?? 0} 步`),
+          h('span', null, `${u.steps ?? 0} ${t('stepsUnit')}`),
           track.artifacts ? h('span', { style: { color: 'var(--dsw-alias-success,#4abf85)' } }, `+${track.artifacts.addedLines ?? 0}`) : null,
           track.sessionId && onOpen
             ? h(
@@ -1227,7 +1694,7 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'arena-panel' },
               h('h3', null, t('tokenComposition')),
-              h(TokenComposition, { tracks }),
+              h(TokenComposition, { tracks, t }),
               h(
                 'div',
                 { className: 'arena-legend' },

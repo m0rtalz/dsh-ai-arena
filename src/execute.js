@@ -16,7 +16,7 @@
 
 import { join } from 'node:path';
 import { writeFile, readFile } from 'node:fs/promises';
-import { reconcile } from './ledger.js';
+import { reconcile, createUsageFolder } from './ledger.js';
 import { computeCost } from './pricing.js';
 import { collectArtifacts } from './workspace.js';
 
@@ -69,6 +69,7 @@ export async function runTrack(ctx, record, track, service) {
 
   let handle;
   let timer;
+  let detachLive = null;
 
   try {
     handle = await ctx.agents.create({
@@ -87,6 +88,24 @@ export async function runTrack(ctx, record, track, service) {
 
     const agent = handle.agent;
     track.sessionId = agent.id;
+
+    // Live fold while the track is still running, so the chart tooltips have
+    // per-step data before the turn ends. Replaced by the authoritative
+    // reconcile() below once the track settles.
+    try {
+      const live = createUsageFolder();
+      live.applyAll(resolveSession(ctx, agent.id)?.snapshotEvents?.() ?? []);
+      detachLive = ctx.on('session/event', (session, event) => {
+        if (session?.id !== agent.id) return;
+        live.apply(event);
+        const r = live.result();
+        track.usage = r.usage;
+        track.context = r.context;
+        track.steps = r.steps;
+      });
+    } catch (err) {
+      service?.log?.('warn', `live fold unavailable for ${track.id}: ${err?.message ?? err}`);
+    }
 
     agent.followup({
       content: [{ type: 'text', text: await buildPrompt(record, track) }],
@@ -112,6 +131,13 @@ export async function runTrack(ctx, record, track, service) {
     track.diagnostic = err?.message ?? String(err);
   } finally {
     if (timer) clearTimeout(timer);
+    if (typeof detachLive === 'function') {
+      try {
+        detachLive();
+      } catch {
+        /* a listener failure must not break the run */
+      }
+    }
   }
 
   track.endedAt = Date.now();
@@ -123,6 +149,8 @@ export async function runTrack(ctx, record, track, service) {
       const folded = await reconcile(ctx, session);
       track.usage = folded.usage;
       track.context = folded.context;
+      // Per-step series (turn, step, timing, usage) drives the chart tooltips.
+      track.steps = folded.steps ?? [];
       const reason = statusOfSession(session);
       // Only overwrite a status we know: `unknown` means the log could not be
       // read, which is not evidence that the track failed.
@@ -188,6 +216,7 @@ async function writeMetrics(trackAbs, track) {
     usage: track.usage,
     cost: track.cost,
     context: track.context,
+    steps: track.steps ?? [],
     artifacts: track.artifacts
       ? {
           files: track.artifacts.files,
