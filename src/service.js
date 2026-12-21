@@ -167,10 +167,16 @@ export function arenaService(ctx, options) {
             try {
               await runTrack(ctx, record, track, service);
             } catch (err) {
-              track.status = 'failed';
-              track.diagnostic = err?.message ?? String(err);
-              track.endedAt = Date.now();
-              log('error', `track ${track.id} crashed`, err);
+              // A crash in the bookkeeping must not erase a result the model
+              // already produced. Keep whatever status the track reached; if it
+              // never left 'running', that is a genuine failure.
+              if (track.status === 'running' || track.status === 'pending') {
+                track.status = 'failed';
+              }
+              track.diagnostic =
+                track.diagnostic ?? `收尾失败：${err?.message ?? String(err)}`;
+              track.endedAt = track.endedAt ?? Date.now();
+              log('error', `track ${track.id} bookkeeping crashed`, err);
             }
           }),
         );

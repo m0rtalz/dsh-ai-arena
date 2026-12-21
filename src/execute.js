@@ -118,7 +118,7 @@ export async function runTrack(ctx, record, track, service) {
 
   // Numbers come from the log, not from anything held in memory.
   if (track.sessionId) {
-    const session = ctx.sessions?.get?.(track.sessionId) ?? ctx.get?.('sessions')?.get?.(track.sessionId);
+    const session = resolveSession(ctx, track.sessionId);
     if (session) {
       const folded = await reconcile(ctx, session);
       track.usage = folded.usage;
@@ -139,7 +139,7 @@ export async function runTrack(ctx, record, track, service) {
         /* a missing final.md is not a run failure */
       }
     } else {
-      service?.log?.('warn', `session ${track.sessionId} not readable; status left as-is`);
+      service?.log?.('warn', `session ${track.sessionId} not readable; numbers left empty`);
     }
 
     track.cost = computeCost(service?.options?.pricingEnabled ?? true, track);
@@ -151,12 +151,84 @@ export async function runTrack(ctx, record, track, service) {
     track.artifacts = { files: 0, addedLines: 0, removedLines: 0, error: String(err) };
   }
 
-  writeMetrics(trackAbs, track).catch(() => {});
+  // A metrics write must never decide the track's fate: the numbers are
+  // already on the object, the file is a convenience.
+  try {
+    await writeMetrics(trackAbs, track);
+  } catch (err) {
+    service?.log?.('warn', `metrics write failed for ${track.id}: ${err?.message ?? err}`);
+  }
   return track;
+}
+
+/**
+ * Persist one track's numbers next to its workspace.
+ *
+ * Written for humans and for later tooling, so it carries the identifiers a
+ * reader needs to find the source: the session id and the two display names
+ * that make a historical report reproducible after a model is renamed.
+ */
+async function writeMetrics(trackAbs, track) {
+  const payload = {
+    schema: 1,
+    trackId: track.id,
+    slug: track.slug,
+    provider: track.provider,
+    providerName: track.providerName,
+    model: track.model,
+    modelName: track.modelName,
+    effort: track.effort,
+    effortName: track.effortName,
+    status: track.status,
+    sessionId: track.sessionId,
+    startedAt: track.startedAt,
+    endedAt: track.endedAt,
+    wallMs:
+      track.startedAt && track.endedAt ? track.endedAt - track.startedAt : null,
+    usage: track.usage,
+    cost: track.cost,
+    context: track.context,
+    artifacts: track.artifacts
+      ? {
+          files: track.artifacts.files,
+          addedLines: track.artifacts.addedLines,
+          removedLines: track.artifacts.removedLines,
+        }
+      : null,
+    inputIntegrity: track.inputIntegrity ?? null,
+    diagnostic: track.diagnostic ?? null,
+  };
+
+  await writeFile(
+    join(trackAbs, 'metrics.json'),
+    JSON.stringify(payload, null, 2),
+    'utf8',
+  );
 }
 
 function sessionIdFor(runId, slug) {
   return `arena-${runId}-${slug}`;
+}
+
+/**
+ * Look up a live session by id across the two shapes the service may take.
+ *
+ * `ctx.sessions` is the injected service on this Host; `ctx.get('sessions')` is
+ * the fallback for a composition that provides it later. Both are tried because
+ * a missing read silently zeroes every number on the card.
+ */
+function resolveSession(ctx, sessionId) {
+  try {
+    const direct = ctx.sessions?.get?.(sessionId);
+    if (direct) return direct;
+  } catch {
+    /* fall through to the optional lookup */
+  }
+  try {
+    return ctx.get?.('sessions')?.get?.(sessionId) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**
