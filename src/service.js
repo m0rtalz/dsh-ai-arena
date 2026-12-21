@@ -127,10 +127,13 @@ export function arenaService(ctx, options) {
         files: request.files ?? [],
       });
 
-      // Register the run root as a Workspace so every track session lands in
-      // one sidebar group instead of scattering across the session list.
-      // The title carries the task prompt's first line so the group is
-      // recognizable without opening it.
+      // Workspace membership is decided by the session's own cwd: a session
+      // joins the project of the directory it runs in, and that directory must
+      // resolve to the project's directory *exactly*. Every track needs its own
+      // subdirectory for isolation, so no track session can ever belong to a
+      // Workspace rooted at the run. The run root is still registered so the
+      // folder is discoverable, but navigation happens per track from the Arena
+      // page instead of from the sidebar tree.
       let workspace = null;
       try {
         const reg = ctx.get?.('workspaceRegistry') ?? ctx.workspaceRegistry;
@@ -257,6 +260,9 @@ function emptyUsage() {
 /**
  * Workspace title: the prompt's first line, trimmed and bounded, with the run
  * id appended so two runs with the same task stay distinguishable.
+ *
+ * Unused while sessions are grouped by parentSession rather than by Workspace;
+ * kept because a future grouping pass may want it.
  */
 function workspaceTitle(prompt, id) {
   const first = String(prompt ?? '')

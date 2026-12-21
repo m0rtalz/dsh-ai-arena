@@ -79,6 +79,7 @@ window.__ModuleLoader__.load({
         errNoPrompt: '请先填写任务提示词',
         errNoTracks: '至少勾选一条赛道',
         errTimeout: '请求超时，未收到服务端响应',
+        openSession: '打开会话',
         noRuns: '还没有 Run。点「新建 Run」开始第一次对比。',
         loading: '加载中…',
         loadFailed: '无法连接插件后端',
@@ -152,6 +153,7 @@ window.__ModuleLoader__.load({
         errNoPrompt: 'Fill in a task prompt first',
         errNoTracks: 'Pick at least one track',
         errTimeout: 'Request timed out with no server response',
+        openSession: 'Open session',
         noRuns: 'No runs yet. Use "New run" to start the first comparison.',
         loading: 'Loading…',
         loadFailed: 'Cannot reach the plugin backend',
@@ -235,6 +237,12 @@ window.__ModuleLoader__.load({
       .arena-mini{display:flex;gap:14px;font-size:11px;color:var(--dsw-alias-text-tertiary,#6e6e78);
         font-variant-numeric:tabular-nums;flex-wrap:wrap}
       .arena-mini b{font-weight:500;color:var(--dsw-alias-text-secondary,#a1a1aa)}
+      .arena-linkbtn{
+        margin-left:auto;font:inherit;font-size:11px;padding:1px 7px;border-radius:5px;
+        background:var(--dsw-alias-bg-overlay,#27272c);
+        border:1px solid var(--dsw-alias-border-default,#3a3a41);
+        color:var(--dsw-alias-accent,#5e98f6);cursor:pointer;white-space:nowrap}
+      .arena-linkbtn:hover{background:var(--dsw-alias-accent-soft,#263a60);color:inherit}
       .arena-charts{flex:1;min-height:0;display:grid;gap:10px;padding:14px 18px;overflow:auto;
         grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
       .arena-panel{background:var(--dsw-alias-bg-raised,#202024);
@@ -785,7 +793,7 @@ window.__ModuleLoader__.load({
     }
 
     // ───────────────────────────────────────────── components
-    function TrackCard({ track, index, t }) {
+    function TrackCard({ track, index, t, onOpen }) {
       const tone = STATUS_TONE[track.status] ?? 'muted';
       const live = track.status === 'running' || track.status === 'completed';
       const color = hueFor(index);
@@ -852,6 +860,17 @@ window.__ModuleLoader__.load({
           h('span', null, fmtMs(wall)),
           h('span', null, `${u.steps ?? 0} 步`),
           track.artifacts ? h('span', { style: { color: 'var(--dsw-alias-success,#4abf85)' } }, `+${track.artifacts.addedLines ?? 0}`) : null,
+          track.sessionId && onOpen
+            ? h(
+                'button',
+                {
+                  className: 'arena-linkbtn',
+                  title: track.sessionId,
+                  onClick: () => onOpen(track.sessionId),
+                },
+                t('openSession'),
+              )
+            : null,
         ),
       );
     }
@@ -942,7 +961,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ResultView({ run, t }) {
+    function ResultView({ run, t, onOpen }) {
       const tracks = run.tracks ?? [];
       return h(
         'div',
@@ -954,7 +973,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'arena-grid' },
-            tracks.map((x, i) => h(TrackCard, { key: x.id, track: x, index: i, t })),
+            tracks.map((x, i) => h(TrackCard, { key: x.id, track: x, index: i, t, onOpen })),
           ),
           h(
             'div',
@@ -1286,7 +1305,7 @@ window.__ModuleLoader__.load({
     }
 
     // ───────────────────────────────────────────── page
-    function ArenaPage({ t }) {
+    function ArenaPage({ t, useSessions }) {
       const [catalog, setCatalog] = useState(null);
       const [runs, setRuns] = useState([]);
       const [selected, setSelected] = useState(null);
@@ -1295,6 +1314,21 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState(null);
       const [dialog, setDialog] = useState(false);
       const timer = useRef(null);
+
+      // Jumping to a track's session is the only reliable way to read its
+      // reasoning and tool calls: a Workspace cannot own these sessions,
+      // because a session joins a project only when its cwd IS that project's
+      // directory and every track must run in its own subdirectory.
+      const openSession = useCallback(
+        (sessionId) => {
+          try {
+            if (useSessions?.open) useSessions.open({ sessionId });
+          } catch {
+            /* a missing navigation face must not break the page */
+          }
+        },
+        [useSessions],
+      );
 
       const load = useCallback(async () => {
         try {
@@ -1412,7 +1446,7 @@ window.__ModuleLoader__.load({
           ),
         ),
         run
-          ? h(ResultView, { run, t })
+          ? h(ResultView, { run, t, onOpen: openSession })
           : h('div', { className: 'arena-empty' }, t('noRuns')),
         dialog &&
           h(NewRunDialog, {

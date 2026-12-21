@@ -209,6 +209,22 @@ export async function validateTracks(ctx, tracks, snap) {
       }
     }
 
+    // Resolve the model through the adapter. This is the only check that
+    // catches a provider whose catalog entry exists but whose transport cannot
+    // actually serve a request — for example a route with no credential
+    // configured. Without it the run starts and every track dies at TRANSPORT.
+    try {
+      await ctx.llm.resolveModelInfo(track.provider, track.model);
+    } catch (err) {
+      out.push({
+        trackId: track.id,
+        ok: false,
+        code: 'ROUTE_UNAVAILABLE',
+        message: `通道不可用：${err?.message ?? err}`,
+      });
+      continue;
+    }
+
     out.push({ trackId: track.id, ok: true });
   }
 

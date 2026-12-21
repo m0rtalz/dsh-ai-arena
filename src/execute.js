@@ -71,17 +71,6 @@ export async function runTrack(ctx, record, track, service) {
     const agent = handle.agent;
     track.sessionId = agent.id;
 
-    // Group the session under the run's Workspace so the sidebar does not
-    // scatter N conversations. The Workspace was created before any track
-    // started, so it is already recorded on the run.
-    try {
-      if (record.workspace?.attachSession) {
-        await record.workspace.attachSession(agent.id);
-      }
-    } catch (err) {
-      service?.log?.('warn', `attachSession failed for ${track.id}: ${err?.message ?? err}`);
-    }
-
     agent.followup({
       content: [{ type: 'text', text: buildPrompt(record, track) }],
       source: { kind: 'user' },
