@@ -127,33 +127,14 @@ export function arenaService(ctx, options) {
         files: request.files ?? [],
       });
 
-      // Workspace membership is decided by the session's own cwd: a session
-      // joins the project of the directory it runs in, and that directory must
-      // resolve to the project's directory *exactly*. Every track needs its own
-      // subdirectory for isolation, so no track session can ever belong to a
-      // Workspace rooted at the run. The run root is still registered so the
-      // folder is discoverable, but navigation happens per track from the Arena
-      // page instead of from the sidebar tree.
-      let workspace = null;
-      try {
-        const reg = ctx.get?.('workspaceRegistry') ?? ctx.workspaceRegistry;
-        if (reg?.create) {
-          workspace = await reg.create(rootDir, workspaceTitle(request.prompt, id));
-        }
-      } catch (err) {
-        log('warn', `workspace create failed: ${err?.message ?? err}`);
-      }
-
       const record = {
         id,
         createdAt: Date.now(),
         baseDir: request.baseDir,
         rootDir,
-        workspaceId: workspace?.id ?? null,
         status: 'running',
         agentPreset: 'arena-runner',
         catalogAt: snap.at,
-        taskPrompt: request.prompt,
         limits: {
           allStartTogether: true,
           perTrackTimeoutMs:
@@ -165,7 +146,6 @@ export function arenaService(ctx, options) {
         task: taskMeta,
         tracks,
         warnings: pre.warnings,
-        workspace,
       };
       runs.set(id, record);
 
@@ -255,22 +235,6 @@ function emptyUsage() {
     toolCalls: 0,
     toolErrors: 0,
   };
-}
-
-/**
- * Workspace title: the prompt's first line, trimmed and bounded, with the run
- * id appended so two runs with the same task stay distinguishable.
- *
- * Unused while sessions are grouped by parentSession rather than by Workspace;
- * kept because a future grouping pass may want it.
- */
-function workspaceTitle(prompt, id) {
-  const first = String(prompt ?? '')
-    .split('\n')
-    .map((s) => s.trim())
-    .find((s) => s.length > 0);
-  const head = first ? first.slice(0, 36) : 'Arena';
-  return `${head} · ${id}`;
 }
 
 function publicRun(r) {

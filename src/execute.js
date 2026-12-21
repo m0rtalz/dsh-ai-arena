@@ -15,21 +15,38 @@
  */
 
 import { join } from 'node:path';
-import { writeFile } from 'node:fs/promises';
+import { writeFile, readFile } from 'node:fs/promises';
 import { reconcile } from './ledger.js';
 import { computeCost } from './pricing.js';
 import { collectArtifacts } from './workspace.js';
 
 const CANCEL_GRACE_MS = 10_000;
 
-export function buildPrompt(record, track) {
+/**
+ * Build the message a track receives.
+ *
+ * The prompt body is read from the track's own copy of `task/prompt.md` rather
+ * than from memory: the file is what the digest covers, so reading it here is
+ * what makes the integrity check meaningful. The run record keeps no copy of
+ * the text after this point.
+ */
+export async function buildPrompt(record, track) {
   const abs = join(record.rootDir, 'tracks', track.dir);
+  const promptPath = join(abs, 'task', 'prompt.md');
+
+  let body = '';
+  try {
+    body = await readFile(promptPath, 'utf8');
+  } catch {
+    body = '';
+  }
+
   return [
-    record.taskPrompt ?? '',
+    body.trimEnd(),
     '',
     '---',
     `你的工作目录：${abs}${sep()}workspace`,
-    `任务文件：${abs}${sep()}task${sep()}files${sep()}（提示词原文在 ${abs}${sep()}task${sep()}prompt.md）`,
+    `任务文件：${abs}${sep()}task${sep()}files${sep()}（提示词原文在 ${promptPath}）`,
     '请把产出全部写在 workspace 内。',
   ].join('\n');
 }
@@ -72,7 +89,7 @@ export async function runTrack(ctx, record, track, service) {
     track.sessionId = agent.id;
 
     agent.followup({
-      content: [{ type: 'text', text: buildPrompt(record, track) }],
+      content: [{ type: 'text', text: await buildPrompt(record, track) }],
       source: { kind: 'user' },
     });
 
@@ -101,18 +118,19 @@ export async function runTrack(ctx, record, track, service) {
 
   // Numbers come from the log, not from anything held in memory.
   if (track.sessionId) {
-    const session = ctx.get?.('sessions')?.get?.(track.sessionId);
+    const session = ctx.sessions?.get?.(track.sessionId) ?? ctx.get?.('sessions')?.get?.(track.sessionId);
     if (session) {
       const folded = await reconcile(ctx, session);
       track.usage = folded.usage;
       track.context = folded.context;
       const reason = statusOfSession(session);
-      if (track.status !== 'failed') {
+      // Only overwrite a status we know: `unknown` means the log could not be
+      // read, which is not evidence that the track failed.
+      if (track.status !== 'failed' && reason !== 'unknown') {
         track.status = track.timedOut ? 'timeout' : reason;
       }
-      if (reason === 'failed' && !track.diagnostic) {
-        track.diagnostic = lastTurnError(session);
-      }
+      const errText = lastTurnError(session);
+      if (errText && !track.diagnostic) track.diagnostic = errText;
       // Final answer for the report; the Session itself remains the source.
       try {
         const final = lastAssistantText(session);
@@ -120,6 +138,8 @@ export async function runTrack(ctx, record, track, service) {
       } catch {
         /* a missing final.md is not a run failure */
       }
+    } else {
+      service?.log?.('warn', `session ${track.sessionId} not readable; status left as-is`);
     }
 
     track.cost = computeCost(service?.options?.pricingEnabled ?? true, track);
@@ -143,27 +163,50 @@ function sessionIdFor(runId, slug) {
  * Read the outcome from the log's last `turn/end`, which is the same signal the
  * rest of the Harness uses.
  */
+/**
+ * Read the outcome from the session log.
+ *
+ * Uses the *last assistant message that produced content* as the signal rather
+ * than only the final `turn/end`: a completed answer followed by a user-aborted
+ * extra turn is still a track that did its job, and marking it failed throws
+ * away a perfectly good result.
+ *
+ * Returns `unknown` — never `failed` — when the log cannot be read. A missing
+ * reading is not evidence of failure.
+ */
 export function statusOfSession(session) {
-  const events = session.snapshotEvents?.() ?? [];
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const e = events[i];
-    if (e.type !== 'turn/end') continue;
-    const kind = e.data?.reason?.kind;
-    if (kind === 'completed') return 'completed';
-    if (kind === 'max-tokens') return 'failed';
-    if (kind === 'aborted') return 'cancelled';
-    if (kind === 'error' || kind === 'blocked') return 'failed';
-    return 'completed';
+  const events = session?.snapshotEvents?.() ?? [];
+  if (events.length === 0) return 'unknown';
+
+  const ends = [];
+  for (const e of events) {
+    if (e.type === 'turn/end') ends.push(e.data?.reason?.kind ?? 'completed');
   }
-  return 'failed';
+
+  // A track that produced at least one completed turn did its work. Later
+  // aborts or errors are recorded in the diagnostic, not as a failed track.
+  if (ends.includes('completed')) return 'completed';
+
+  if (ends.length === 0) return 'unknown';
+
+  const last = ends[ends.length - 1];
+  if (last === 'max-tokens') return 'failed';
+  if (last === 'error' || last === 'blocked') return 'failed';
+  if (last === 'aborted') return 'cancelled';
+  if (last === 'interrupted' || last === 'forked') return 'completed';
+  return 'unknown';
 }
 
-function lastTurnError(session) {
-  const events = session.snapshotEvents?.() ?? [];
+export function lastTurnError(session) {
+  const events = session?.snapshotEvents?.() ?? [];
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const e = events[i];
-    if (e.type === 'turn/end' && e.data?.reason?.kind === 'error') {
-      return e.data.reason.error?.message ?? 'model request failed';
+    if (e.type === 'turn/end') {
+      const reason = e.data?.reason;
+      if (reason?.kind === 'error') {
+        const err = reason.error;
+        return [err?.message, err?.code ? `(${err.code})` : null].filter(Boolean).join(' ');
+      }
     }
   }
   return null;

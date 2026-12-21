@@ -24,6 +24,11 @@ window.__ModuleLoader__.load({
     const NS = 'arena';
     const API = '/api/dsh-ai-arena';
 
+    // Navigation service captured at activation; the page uses it to open a
+    // track's session. Held here because the slot component is registered once
+    // and must read the current value on every press.
+    let uiWorkspaceRef = null;
+
     // ───────────────────────────────────────────── i18n
     const DICT = {
       zh: {
@@ -1305,7 +1310,7 @@ window.__ModuleLoader__.load({
     }
 
     // ───────────────────────────────────────────── page
-    function ArenaPage({ t, useSessions }) {
+    function ArenaPage({ t }) {
       const [catalog, setCatalog] = useState(null);
       const [runs, setRuns] = useState([]);
       const [selected, setSelected] = useState(null);
@@ -1319,16 +1324,16 @@ window.__ModuleLoader__.load({
       // reasoning and tool calls: a Workspace cannot own these sessions,
       // because a session joins a project only when its cwd IS that project's
       // directory and every track must run in its own subdirectory.
-      const openSession = useCallback(
-        (sessionId) => {
-          try {
-            if (useSessions?.open) useSessions.open({ sessionId });
-          } catch {
-            /* a missing navigation face must not break the page */
-          }
-        },
-        [useSessions],
-      );
+      //
+      // `ctx.uiWorkspace.openSession(sessionId)` is the action; it is resolved
+      // from the plugin ctx captured in apply(), not from a slot prop.
+      const openSession = useCallback((sessionId) => {
+        try {
+          if (uiWorkspaceRef?.openSession) uiWorkspaceRef.openSession(sessionId);
+        } catch {
+          /* a missing navigation face must not break the page */
+        }
+      }, []);
 
       const load = useCallback(async () => {
         try {
@@ -1469,6 +1474,16 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         const offLocale = ctx.locale.register(NS, DICT);
         const t = ctx.locale.bind(NS);
+
+        // `uiWorkspace` may not be provided when this plugin activates, so it
+        // is captured through a pending fiber rather than read once. The page
+        // reads the shared ref when the user presses a track's open button.
+        ctx.inject(['uiWorkspace'], (scoped) => {
+          uiWorkspaceRef = scoped.uiWorkspace ?? null;
+          scoped.effect(() => () => {
+            uiWorkspaceRef = null;
+          }, 'arena navigation ref');
+        });
 
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(

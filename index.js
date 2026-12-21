@@ -23,7 +23,7 @@ import { arenaService } from './src/service.js';
 
 export const name = 'ai-arena';
 
-export const inject = ['modelController', 'llm', 'agents'];
+export const inject = ['modelController', 'llm', 'agents', 'sessions'];
 
 export function apply(ctx, config) {
   const cfg = config && typeof config === 'object' ? config : {};
