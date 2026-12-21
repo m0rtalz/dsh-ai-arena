@@ -7,6 +7,7 @@
  * @module src/service.js
  */
 
+import { join } from 'node:path';
 import { snapshot, validateTracks, displayNames } from './catalog.js';
 import { preflight } from './preflight.js';
 import {
