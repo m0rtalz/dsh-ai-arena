@@ -102,6 +102,7 @@ export async function runTrack(ctx, record, track, service) {
         track.usage = r.usage;
         track.context = r.context;
         track.steps = r.steps;
+        track.composition = r.composition;
       });
     } catch (err) {
       service?.log?.('warn', `live fold unavailable for ${track.id}: ${err?.message ?? err}`);
@@ -151,6 +152,9 @@ export async function runTrack(ctx, record, track, service) {
       track.context = folded.context;
       // Per-step series (turn, step, timing, usage) drives the chart tooltips.
       track.steps = folded.steps ?? [];
+      // Token composition: system prompt, tool defs, user, inject, skill,
+      // tool calls, thinking, answers — what the tokens were spent on.
+      track.composition = folded.composition ?? null;
       const reason = statusOfSession(session);
       // Only overwrite a status we know: `unknown` means the log could not be
       // read, which is not evidence that the track failed.
@@ -217,6 +221,7 @@ async function writeMetrics(trackAbs, track) {
     cost: track.cost,
     context: track.context,
     steps: track.steps ?? [],
+    composition: track.composition ?? null,
     artifacts: track.artifacts
       ? {
           files: track.artifacts.files,

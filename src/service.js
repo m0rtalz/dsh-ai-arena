@@ -190,6 +190,38 @@ export function arenaService(ctx, options) {
       return { runId: id, rootDir };
     },
 
+    /**
+     * Open one track's working directory in the host file manager.
+     *
+     * Uses the Host's `desktopFiles` service, which verifies the path through
+     * the composed filesystem before handing it to the native opener. Never
+     * throws to the route: the caller gets `{ ok, error }` so the UI can say
+     * why nothing happened.
+     */
+    async openWorkspace(runId, trackId) {
+      const record = runs.get(runId);
+      if (!record) return { ok: false, error: 'run not found' };
+      const track = record.tracks.find((t) => t.id === trackId);
+      if (!track || !track.dir) return { ok: false, error: 'track not found' };
+
+      const dir = join(record.rootDir, 'tracks', track.dir);
+      try {
+        const desktopFiles = ctx.get?.('desktopFiles');
+        if (!desktopFiles?.open) {
+          return { ok: false, error: 'desktop file opener unavailable', path: dir };
+        }
+        if (typeof desktopFiles.canOpen === 'function' && !desktopFiles.canOpen()) {
+          return { ok: false, error: 'desktop opening is not available', path: dir };
+        }
+        const ctrl = new AbortController();
+        await desktopFiles.open({ path: dir }, ctrl.signal);
+        return { ok: true, path: dir };
+      } catch (err) {
+        log('warn', `openWorkspace failed for ${trackId}: ${err?.message ?? err}`);
+        return { ok: false, error: err?.message ?? String(err), path: dir };
+      }
+    },
+
     async cancelRun(id) {
       const record = runs.get(id);
       if (!record) return { ok: false, reason: 'not-found' };
@@ -263,6 +295,7 @@ function publicRun(r) {
 function publicTrack(t) {
   return {
     id: t.id,
+    dir: t.dir ?? null,
     slug: t.slug,
     provider: t.provider,
     providerName: t.providerName,
@@ -281,5 +314,6 @@ function publicTrack(t) {
     context: t.context ?? null,
     inputIntegrity: t.inputIntegrity ?? null,
     steps: t.steps ?? [],
+    composition: t.composition ?? null,
   };
 }

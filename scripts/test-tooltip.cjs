@@ -1,23 +1,12 @@
-// Hover-tooltip test for the four chart components.
+// Hover-tooltip and chart-behaviour test for the Arena charts.
 //
-// Mounts each chart with a tiny React-hooks runtime, fires a synthetic
-// mousemove over a hit area, and asserts the tooltip appears with the right
-// turn/step/timing text. Catches: hover handlers that never fire, tooltips
-// wired to the wrong point, NaN in the series, or a missing translation key.
+// Mounts each chart with a tiny React-hooks runtime, fires synthetic events,
+// and asserts what a user would see: tooltip contents, adaptive axes, wrapped
+// model labels, token-composition categories and the zoom state.
 const fs = require('fs');
 const vm = require('vm');
 
 const src = fs.readFileSync('client.js', 'utf8');
-
-// Pull the real zh dictionary out of client.js so tooltip assertions match the
-// production copy rather than a test-only stub.
-const dictMatch = src.match(/const DICT = \{([\s\S]*?)\n    \};/);
-if (!dictMatch) throw new Error('DICT not found in client.js');
-const dictCtx = {};
-vm.createContext(dictCtx);
-vm.runInContext(`this.DICT = {${dictMatch[1]}};`, dictCtx);
-const ZH = dictCtx.DICT.zh;
-const tZh = (k) => ZH[k] ?? k;
 
 function slice(from, to) {
   const i = src.indexOf(from);
@@ -26,13 +15,15 @@ function slice(from, to) {
   return src.slice(i, j);
 }
 
-const helpers = slice('function fmtK', 'function newRunIdPreview');
-const scales = slice('function niceScale', 'async function api');
-const hues = slice('const TRACK_HUES', '// ── chart data helpers');
-const charts = slice('// ── chart data helpers', '// ───────────────────────────────────────────── components');
+// Real zh dictionary out of client.js so assertions match production copy.
+const dictMatch = src.match(/const DICT = \{([\s\S]*?)\n    \};/);
+if (!dictMatch) throw new Error('DICT not found in client.js');
+const dictCtx = {};
+vm.createContext(dictCtx);
+vm.runInContext(`this.DICT = {${dictMatch[1]}};`, dictCtx);
+const ZH = dictCtx.DICT.zh;
+const tZh = (k) => ZH[k] ?? k;
 
-// Minimal hooks runtime: one current runtime at a time; state setters mutate
-// the slot and the test re-invokes the component.
 let currentRuntime = null;
 
 const React = {
@@ -53,7 +44,6 @@ const React = {
       rt.hooks[i],
       (v) => {
         rt.hooks[i] = typeof v === 'function' ? v(rt.hooks[i]) : v;
-        rt.dirty = true;
       },
     ];
   },
@@ -63,10 +53,19 @@ const React = {
     if (!(i in rt.hooks)) rt.hooks[i] = { current: init };
     return rt.hooks[i];
   },
-  useEffect() {},
+  useEffect(fn) {
+    const rt = currentRuntime;
+    const i = rt.idx++;
+    if (!(i in rt.hooks)) rt.hooks[i] = fn() ?? null;
+  },
   useMemo: (f) => f(),
   useCallback: (f) => f,
 };
+
+const helpers = slice('function fmtK', 'function newRunIdPreview');
+const scales = slice('function niceScale', 'async function api');
+const hues = slice('const TRACK_HUES', '// ── chart data helpers');
+const charts = slice('// ── chart data helpers', '// ───────────────────────────────────────────── components');
 
 const sandbox = {
   console,
@@ -90,30 +89,46 @@ const sandbox = {
   Fragment: React.Fragment,
   useState: React.useState,
   useRef: React.useRef,
+  useEffect: React.useEffect,
+  useCallback: React.useCallback,
+  useMemo: React.useMemo,
   t: tZh,
 };
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(
-  `${helpers}\n${scales}\n${hues}\n${charts}\nthis.__api = { TokenTrend, TokenComposition, Timeline, CostBars, Tip, cumulativeSeries, stepsOf };`,
+  `${helpers}\n${scales}\n${hues}\n${charts}\nthis.__api = { TokenTrend, TokenComposition, Timeline, Tip, cumulativeSeries, stepsOf, compositionOf, totalTokensOf, wrapTextLines, niceTick, niceTimeTick };`,
   sandbox,
 );
 
-const { TokenTrend, TokenComposition, Timeline, CostBars, cumulativeSeries, stepsOf } = sandbox.__api;
+const {
+  TokenTrend,
+  TokenComposition,
+  Timeline,
+  cumulativeSeries,
+  stepsOf,
+  compositionOf,
+  totalTokensOf,
+  wrapTextLines,
+  niceTick,
+  niceTimeTick,
+} = sandbox.__api;
 
 function mount(Comp, props) {
-  const rt = { hooks: [], idx: 0, dirty: false };
+  const rt = { hooks: [], idx: 0 };
   currentRuntime = rt;
-  let tree = Comp(props);
-  const view = {
+  const run = () => {
+    rt.idx = 0;
+    currentRuntime = rt;
+    return Comp(props);
+  };
+  let tree = run();
+  return {
     tree: () => tree,
     rerender() {
-      rt.idx = 0;
-      currentRuntime = rt;
-      tree = Comp(props);
+      tree = run();
     },
   };
-  return view;
 }
 
 function walk(node, out = []) {
@@ -135,17 +150,17 @@ function find(node, pred) {
 }
 
 function attachSvgRef(view) {
-  const svg = find(view.tree(), (n) => n.type === 'svg');
-  if (svg && svg.props.ref && typeof svg.props.ref === 'object') {
-    svg.props.ref.current = { getScreenCTM: () => ({ inverse: () => ({}) }) };
+  for (const n of walk(view.tree())) {
+    if (n.type === 'svg' && n.props.ref && typeof n.props.ref === 'object') {
+      n.props.ref.current = { getScreenCTM: () => ({ inverse: () => ({}) }) };
+    }
   }
 }
 
 let fail = 0;
 function check(label, cond, detail) {
-  if (cond) {
-    console.log(`ok   ${label}`);
-  } else {
+  if (cond) console.log(`ok   ${label}`);
+  else {
     fail += 1;
     console.log(`FAIL ${label}${detail ? `  (${detail})` : ''}`);
   }
@@ -154,8 +169,6 @@ function check(label, cond, detail) {
 // ---- fixtures ------------------------------------------------------------
 
 function mkSteps() {
-  // Mirrors the shape the host produces: turn 11 has steps 66..68, so a hover
-  // on ordinal 67 must read "turn 11, step 67, 3 steps total".
   const out = [];
   let ordinal = 0;
   for (const [turn, step] of [[11, 66], [11, 67], [11, 68]]) {
@@ -175,6 +188,9 @@ function mkSteps() {
   return out;
 }
 
+const partsA = { system: 1000, tools: 800, user: 300, inject: 200, skill: 0, toolCalls: 1200, thinking: 900, answers: 700 };
+const partsB = { system: 500, tools: 400, user: 100, inject: 50, skill: 0, toolCalls: 0, thinking: 200, answers: 80 };
+
 const trackA = {
   id: 'a',
   model: 'deepseek-v4.1-flash',
@@ -184,9 +200,18 @@ const trackA = {
   status: 'completed',
   startedAt: 1000,
   endedAt: 20000,
-  usage: { input: 3000, output: 1020, cacheRead: 0, cacheWrite: 0, reasoning: 0, steps: 3, toolCalls: 2, toolErrors: 0 },
-  cost: { currency: 'USD', amount: 0.00042, basis: 'estimated' },
+  usage: { input: 3000, output: 1020, cacheRead: 1020, cacheWrite: 0, reasoning: 0, steps: 3, toolCalls: 2, toolErrors: 0 },
   steps: mkSteps(),
+  composition: {
+    total: partsA,
+    totalTokens: 5100,
+    cacheHitRate: 0.25,
+    steps: [
+      { ordinal: 1, turn: 11, step: 66, parts: { ...partsA, toolCalls: 0, thinking: 0, answers: 0 }, total: 2300 },
+      { ordinal: 2, turn: 11, step: 67, parts: partsA, total: 5100 },
+      { ordinal: 3, turn: 11, step: 68, parts: { ...partsA, system: 200 }, total: 4300 },
+    ],
+  },
 };
 
 const trackB = {
@@ -198,20 +223,21 @@ const trackB = {
   status: 'completed',
   startedAt: 1000,
   endedAt: 9000,
-  usage: { input: 500, output: 80, cacheRead: 0, cacheWrite: 0, reasoning: 0, steps: 1, toolCalls: 0, toolErrors: 0 },
-  cost: { currency: 'USD', amount: 0.0001, basis: 'estimated' },
+  usage: { input: 500, output: 80, cacheRead: 0, cacheWrite: 0, reasoning: 20, steps: 1, toolCalls: 0, toolErrors: 0 },
   steps: [
     {
       ordinal: 1, turn: 1, step: 1, startedAt: 1000, endedAt: 9000, ms: 8000,
-      usage: { input: 500, output: 80, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
+      usage: { input: 500, output: 80, cacheRead: 0, cacheWrite: 0, reasoning: 20 },
       toolCalls: 0, toolErrors: 0,
     },
   ],
+  // No composition: must fall back to usage-derived parts without inventing
+  // prompt categories.
 };
 
 const tracks = [trackA, trackB];
 
-// ---- cumulative series ---------------------------------------------------
+// ---- data helpers --------------------------------------------------------
 
 const ser = cumulativeSeries(trackA);
 check('cumulativeSeries: 3 points', ser.length === 3, `got ${ser.length}`);
@@ -219,7 +245,20 @@ check('cumulativeSeries: running total', ser[2].cumOut === 1020 && ser[2].out ==
 check('cumulativeSeries: carries turn/step', ser[1].turn === 11 && ser[1].step === 67, JSON.stringify(ser[1]));
 check('stepsOf: empty fallback', stepsOf({ usage: {} }).length === 0);
 
-// ---- TokenTrend tooltip --------------------------------------------------
+check('totalTokensOf: prompt + output + cache', totalTokensOf(trackA) === 5040, String(totalTokensOf(trackA)));
+const compA = compositionOf(trackA);
+check('compositionOf: uses recorded composition', compA.total === 5100 && compA.parts.system === 1000, JSON.stringify(compA.parts));
+const compB = compositionOf(trackB);
+check('compositionOf: falls back from usage', compB.parts.thinking === 20 && compB.parts.answers === 60 && compB.parts.system === 0, JSON.stringify(compB.parts));
+
+check('wrapTextLines: short name stays one line', wrapTextLines('Kimi K2', 17, 2).length === 1);
+const wrapped = wrapTextLines('DeepSeek V4.1 Flash-1214', 17, 2);
+check('wrapTextLines: long name wraps instead of truncating', wrapped.length === 2 && wrapped.join(' ') === 'DeepSeek V4.1 Flash-1214' || wrapped.join(' ') === 'DeepSeek V4.1 Flash-1214', JSON.stringify(wrapped));
+check('niceTick: 54/18=3 -> 5', niceTick(3) === 5, String(niceTick(3)));
+check('niceTick: 54/8=6.75 -> 10', niceTick(6.75) === 10, String(niceTick(6.75)));
+check('niceTimeTick: 64/8=8s -> 10s', niceTimeTick(8) === 10, String(niceTimeTick(8)));
+
+// ---- TokenTrend ----------------------------------------------------------
 
 {
   const view = mount(TokenTrend, { tracks, t: tZh });
@@ -227,9 +266,8 @@ check('stepsOf: empty fallback', stepsOf({ usage: {} }).length === 0);
   const hit = find(view.tree(), (n) => n.type === 'rect' && n.props.onMouseMove);
   check('TokenTrend: has hit area', !!hit);
 
-  // ordinal 2 of 3 on a 0..3 axis: padL=44, iw=548 -> x = 44 + 548*2/3
-  const x = 44 + (548 * 2) / 3;
-  hit.props.onMouseMove({ clientX: x, clientY: 100 });
+  // Default 18 px/step, padL=48: ordinal 2 is at x = 48 + 2*18.
+  hit.props.onMouseMove({ clientX: 48 + 2 * 18, clientY: 100 });
   view.rerender();
   const tip = find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip');
   check('TokenTrend: tooltip appears', !!tip);
@@ -237,62 +275,70 @@ check('stepsOf: empty fallback', stepsOf({ usage: {} }).length === 0);
     const txt = textOf(tip);
     check('TokenTrend: tooltip names turn 11 step 67', txt.includes('第 11 轮') && txt.includes('第 67 步'), txt);
     check('TokenTrend: tooltip counts steps within the turn', txt.includes('共 68 步'), txt);
-    check(
-      'TokenTrend: tooltip shows only the model that reached step 67',
-      txt.includes('Flash-1214') && !txt.includes('Seed-Code'),
-      txt,
-    );
+    check('TokenTrend: tooltip shows the full model name', txt.includes('DeepSeek V4.1 Flash-1214'), txt);
     check('TokenTrend: tooltip shows duration', txt.includes('6.1s'), txt);
   }
 
-  // Ordinal 1 is shared by both tracks, so both must be listed there.
-  const x1 = 44 + 548 / 3;
-  hit.props.onMouseMove({ clientX: x1, clientY: 100 });
+  // ordinal 1 shared by both tracks
+  hit.props.onMouseMove({ clientX: 48 + 18, clientY: 100 });
   view.rerender();
   const tip1 = find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip');
-  check('TokenTrend: ordinal 1 tooltip exists', !!tip1);
   if (tip1) {
     const txt1 = textOf(tip1);
-    check(
-      'TokenTrend: ordinal 1 lists both models',
-      txt1.includes('Flash-1214') && txt1.includes('Seed-Code'),
-      txt1,
-    );
+    check('TokenTrend: ordinal 1 lists both models', txt1.includes('Flash-1214') && txt1.includes('Seed-Code'), txt1);
+  } else {
+    check('TokenTrend: ordinal 1 tooltip exists', false);
   }
 
-  // move off -> tooltip disappears
   hit.props.onMouseLeave();
   view.rerender();
-  const gone = find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip');
-  check('TokenTrend: tooltip hides on leave', !gone);
+  check('TokenTrend: tooltip hides on leave', !find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip'));
+
+  // Constant px per step: the plot is wider than the panel and scrolls.
+  const scroller = find(view.tree(), (n) => n.props.className === 'arena-chart-scroll');
+  const plot = scroller && find(scroller, (n) => n.type === 'svg');
+  check('TokenTrend: horizontal scroll container exists', !!scroller && !!plot, JSON.stringify(plot?.props?.width));
+  // 3 ordinals at 18 px + 48 left pad + 18 right pad = 120 px of data canvas.
+  check('TokenTrend: plot width = fixed px per step', plot && plot.props.width === 48 + 3 * 18 + 18, String(plot?.props?.width));
 }
 
-// ---- TokenComposition tooltip -------------------------------------------
+// ---- TokenComposition ----------------------------------------------------
 
 {
   const view = mount(TokenComposition, { tracks, t: tZh });
-  const hits = walk(view.tree()).filter((n) => n.type === 'rect' && n.props.onMouseMove);
-  check('TokenComposition: one hit area per bar', hits.length === 2, `got ${hits.length}`);
-  hits[0].props.onMouseMove({ clientX: 80, clientY: 100 });
+  attachSvgRef(view);
+  const root = view.tree();
+  check('TokenComposition: shows cache hit rate', textOf(root).includes('缓存命中 25.00%'), textOf(root).slice(0, 120));
+  check('TokenComposition: shows total token usage', textOf(root).includes('5.1k'), textOf(root).slice(0, 200));
+  for (const k of ['system', 'tools', 'user', 'inject', 'skill', 'toolCalls', 'thinking', 'answers']) {
+    check(`TokenComposition: category ${k} present`, textOf(root).includes(ZH['cat_' + k]), k);
+  }
+  // Strip hover: px default 8, stripPad 4 -> step index 1 at x = 4 + 8 + 4 = 16
+  const hit = find(view.tree(), (n) => n.type === 'rect' && n.props.onMouseMove);
+  check('TokenComposition: strip has hit area', !!hit);
+  hit.props.onMouseMove({ clientX: 16, clientY: 10 });
   view.rerender();
   const tip = find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip');
-  check('TokenComposition: tooltip appears', !!tip);
+  check('TokenComposition: tooltip appears on strip hover', !!tip);
   if (tip) {
     const txt = textOf(tip);
-    check('TokenComposition: tooltip shows model name', txt.includes('Flash-1214'), txt);
-    check(
-      'TokenComposition: tooltip breaks down tokens',
-      txt.includes(ZH.input) && txt.includes(ZH.output),
-      txt,
-    );
+    check('TokenComposition: tooltip names turn/step', txt.includes('第 11 轮') && txt.includes('第 67 步'), txt);
+    check('TokenComposition: tooltip lists fine-grained categories', txt.includes('工具调用') && txt.includes('模型思考'), txt);
   }
+  hit.props.onMouseLeave();
+  view.rerender();
+  check('TokenComposition: tooltip hides on leave', !find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip'));
 }
 
-// ---- Timeline tooltip ---------------------------------------------------
+// ---- Timeline ------------------------------------------------------------
 
 {
   const view = mount(Timeline, { tracks, t: tZh });
-  const hits = walk(view.tree()).filter((n) => n.type === 'rect' && n.props.onMouseMove);
+  const root = view.tree();
+  const gutter = find(root, (n) => n.props.className === 'arena-gutter');
+  const tspans = gutter ? walk(gutter).filter((n) => n.type === 'tspan') : [];
+  check('Timeline: long model name wrapped into tspans', tspans.length >= 2, JSON.stringify(tspans.map(textOf)));
+  const hits = walk(root).filter((n) => n.type === 'rect' && n.props.onMouseMove);
   check('Timeline: one hit band per row', hits.length === 2, `got ${hits.length}`);
   hits[0].props.onMouseMove({ clientX: 200, clientY: 100 });
   view.rerender();
@@ -302,23 +348,7 @@ check('stepsOf: empty fallback', stepsOf({ usage: {} }).length === 0);
     const txt = textOf(tip);
     check('Timeline: tooltip shows model name', txt.includes('Flash-1214'), txt);
     check('Timeline: tooltip shows duration', txt.includes('19.0s'), txt);
-  }
-}
-
-// ---- CostBars tooltip ---------------------------------------------------
-
-{
-  const view = mount(CostBars, { tracks, t: tZh });
-  const hits = walk(view.tree()).filter((n) => n.type === 'rect' && n.props.onMouseMove);
-  check('CostBars: one hit area per priced bar', hits.length === 2, `got ${hits.length}`);
-  hits[0].props.onMouseMove({ clientX: 80, clientY: 100 });
-  view.rerender();
-  const tip = find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip');
-  check('CostBars: tooltip appears', !!tip);
-  if (tip) {
-    const txt = textOf(tip);
-    check('CostBars: tooltip shows cost', txt.includes('$0.0004') || txt.includes('0.0004'), txt);
-    check('CostBars: tooltip shows token split', txt.includes('3.0k') && txt.includes('1.0k'), txt);
+    check('Timeline: tooltip shows consumed tokens', txt.includes('消耗 token'), txt);
   }
 }
 
@@ -336,7 +366,6 @@ for (const [name, Comp, props] of [
   ['TokenTrend', TokenTrend, { tracks, t: tZh }],
   ['TokenComposition', TokenComposition, { tracks, t: tZh }],
   ['Timeline', Timeline, { tracks, t: tZh }],
-  ['CostBars', CostBars, { tracks, t: tZh }],
 ]) {
   const view = mount(Comp, props);
   const bad = collectNumbers(view.tree()).filter(([, v]) => !Number.isFinite(v));

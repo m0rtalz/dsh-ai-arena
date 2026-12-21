@@ -28,6 +28,7 @@ const BUILTINS = new Set([
   'Reflect', 'Proxy', 'globalThis', 'undefined', 'NaN', 'Infinity',
   'arguments', 'eval', 'Function', 'AggregateError', 'WeakRef', 'FinalizationRegistry',
   'DOMPoint', 'DOMRect', 'Element', 'Node', 'Event', 'CustomEvent', 'Image',
+  'ResizeObserver', 'MutationObserver', 'IntersectionObserver',
 ]);
 
 // CSS functions can appear inside template-literal holes (inline styles), where

@@ -72,6 +72,17 @@ export function registerArenaRoutes(ctx, service) {
     }
   });
 
+  route('exact', `${PREFIX}/open-workspace`, async (req, res) => {
+    if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' });
+    try {
+      const body = await readJson(req);
+      const result = await service.openWorkspace(body?.runId, body?.trackId);
+      json(res, result.ok ? 200 : 400, result);
+    } catch (err) {
+      json(res, 500, { ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   route('exact', `${PREFIX}/artifact`, async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const runId = url.searchParams.get('runId') ?? '';

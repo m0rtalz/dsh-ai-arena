@@ -39,7 +39,6 @@ window.__ModuleLoader__.load({
         exportReport: '导出报告',
         total: '合计',
         totalTokens: '总 token',
-        totalCost: '估算成本',
         wall: '墙钟',
         status: '状态',
         completed: '已完成',
@@ -58,7 +57,6 @@ window.__ModuleLoader__.load({
         cumulativeOutput: '累计输出 token',
         tokenComposition: 'token 构成',
         timeline: '时间线',
-        costEstimate: '估算成本',
         allStart: '同时出发',
         startAll: '开始对比',
         cancel: '取消',
@@ -89,12 +87,6 @@ window.__ModuleLoader__.load({
         loading: '加载中…',
         loadFailed: '无法连接插件后端',
         retry: '重试',
-        output: '输出',
-        input: '输入',
-        cacheRead: '缓存读',
-        noPrice: '无价格数据',
-        noPriceAtAll: '所有赛道都没有价格数据',
-        noPriceHint: '在价格表里补充 provider / model 的单价后才会折算',
         axisStep: 'step',
         axisElapsed: '已用时间',
         artifacts: '产物',
@@ -116,8 +108,23 @@ window.__ModuleLoader__.load({
         tipDur: '耗时',
         tipStart: '开始',
         tipEnd: '结束',
-        tipCost: '估算成本',
         stepsUnit: '步',
+        tokenConsumed: '消耗 token',
+        openWorkspace: '打开工作区',
+        openWorkspaceFailed: '无法打开工作区',
+        zoomHint: 'Ctrl+滚轮缩放',
+        compHint: '消耗构成',
+        noTokenData: '暂无 token 数据',
+        tokenUsageLabel: 'Token 用量',
+        cacheHit: '缓存命中',
+        cat_system: '系统提示词',
+        cat_tools: '工具定义',
+        cat_user: '用户消息',
+        cat_inject: '注入内容',
+        cat_skill: '技能注入',
+        cat_toolCalls: '工具调用',
+        cat_thinking: '模型思考',
+        cat_answers: '模型回复',
       },
       en: {
         nav: 'AI Arena',
@@ -127,7 +134,6 @@ window.__ModuleLoader__.load({
         exportReport: 'Export report',
         total: 'Total',
         totalTokens: 'Tokens',
-        totalCost: 'Est. cost',
         wall: 'Wall clock',
         status: 'Status',
         completed: 'Completed',
@@ -146,7 +152,6 @@ window.__ModuleLoader__.load({
         cumulativeOutput: 'Cumulative output tokens',
         tokenComposition: 'Token composition',
         timeline: 'Timeline',
-        costEstimate: 'Estimated cost',
         allStart: 'All start together',
         startAll: 'Start comparison',
         cancel: 'Cancel',
@@ -177,12 +182,6 @@ window.__ModuleLoader__.load({
         loading: 'Loading…',
         loadFailed: 'Cannot reach the plugin backend',
         retry: 'Retry',
-        output: 'out',
-        input: 'in',
-        cacheRead: 'cache read',
-        noPrice: 'no price data',
-        noPriceAtAll: 'No priced tracks',
-        noPriceHint: 'Add unit prices for provider / model to enable cost estimates',
         axisStep: 'step',
         axisElapsed: 'elapsed',
         artifacts: 'Artifacts',
@@ -204,8 +203,23 @@ window.__ModuleLoader__.load({
         tipDur: 'duration',
         tipStart: 'start',
         tipEnd: 'end',
-        tipCost: 'est. cost',
         stepsUnit: 'steps',
+        tokenConsumed: 'tokens used',
+        openWorkspace: 'Open workspace',
+        openWorkspaceFailed: 'Could not open workspace',
+        zoomHint: 'Ctrl+wheel to zoom',
+        compHint: 'what tokens were spent on',
+        noTokenData: 'No token data yet',
+        tokenUsageLabel: 'Token usage',
+        cacheHit: 'Cache hit',
+        cat_system: 'System prompt',
+        cat_tools: 'Tool definitions',
+        cat_user: 'User messages',
+        cat_inject: 'Injected context',
+        cat_skill: 'Skill injection',
+        cat_toolCalls: 'Tool calls',
+        cat_thinking: 'Model thinking',
+        cat_answers: 'Model answers',
       },
     };
 
@@ -278,6 +292,7 @@ window.__ModuleLoader__.load({
       .arena-linkbtn:hover{background:var(--dsw-alias-accent-soft,#263a60);color:inherit}
       .arena-charts{flex:1;min-height:0;display:grid;gap:10px;padding:14px 18px;overflow:auto;
         grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+      .arena-charts-3{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(230px,auto)}
       .arena-panel{background:var(--dsw-alias-bg-raised,#202024);
         border:1px solid var(--dsw-alias-border-subtle,#2d2d33);border-radius:11px;
         padding:11px 13px;display:flex;flex-direction:column;min-height:190px}
@@ -287,6 +302,48 @@ window.__ModuleLoader__.load({
         color:var(--dsw-alias-text-tertiary,#6e6e78);margin-left:auto}
       .arena-chart{position:relative;flex:1;min-height:0;display:flex}
       .arena-chart > svg{display:block;width:100%;height:100%}
+      .arena-gutter{flex:0 0 auto;overflow:hidden}
+      .arena-chart-scroll{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden}
+      .arena-zoomhint{position:absolute;right:8px;top:-2px;font-size:9.5px;
+        color:var(--dsw-alias-text-tertiary,#6e6e78);pointer-events:none}
+      .arena-comp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+      .arena-comp-main{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+      .arena-donut{position:relative;flex:0 0 auto}
+      .arena-donut svg{display:block}
+      .arena-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;
+        align-items:center;justify-content:center;pointer-events:none;text-align:center}
+      .arena-donut-center .dv{font-size:15px;font-weight:600;letter-spacing:-.2px;
+        font-variant-numeric:tabular-nums;line-height:1.2}
+      .arena-donut-center .dl{font-size:9.5px;color:var(--dsw-alias-text-tertiary,#6e6e78);margin-top:2px}
+      .arena-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+        gap:6px 18px;flex:1;min-width:0}
+      .arena-cat{display:flex;align-items:flex-start;gap:8px;padding:3px 4px;border-radius:6px;cursor:default}
+      .arena-cat:hover{background:var(--dsw-alias-bg-overlay,#27272c)}
+      .arena-cat .sw{width:8px;height:8px;border-radius:2px;margin-top:4px;flex:0 0 8px}
+      .arena-cat .body{display:flex;flex-direction:column;min-width:0;flex:1}
+      .arena-cat .row1{display:flex;align-items:baseline;gap:6px}
+      .arena-cat .nm{font-size:11px;color:var(--dsw-alias-text-secondary,#a1a1aa);white-space:nowrap}
+      .arena-cat .pct{margin-left:auto;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
+      .arena-cat .val{font-size:10px;color:var(--dsw-alias-text-tertiary,#6e6e78);font-variant-numeric:tabular-nums}
+      .arena-tabs{display:flex;flex-wrap:wrap;gap:4px}
+      .arena-tab{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;
+        font:inherit;font-size:11px;border:1px solid var(--dsw-alias-border-subtle,#2d2d33);
+        background:transparent;color:var(--dsw-alias-text-tertiary,#6e6e78);cursor:pointer;max-width:220px}
+      .arena-tab .sw{width:7px;height:7px;border-radius:2px;flex:0 0 7px}
+      .arena-tab .tname{white-space:normal;word-break:break-word;line-height:1.35;text-align:left}
+      .arena-tab.on{background:var(--dsw-alias-bg-overlay,#27272c);color:var(--dsw-alias-text-primary,#ededf0);
+        border-color:var(--dsw-alias-border-default,#3a3a41)}
+      .arena-cachehit{margin-left:auto;font-size:10.5px;color:var(--dsw-alias-text-tertiary,#6e6e78);
+        font-variant-numeric:tabular-nums;white-space:nowrap}
+      .arena-strip-scroll{margin-top:8px;padding-top:4px;border-top:1px solid var(--dsw-alias-border-subtle,#2d2d33)}
+      .arena-empty-mini{display:flex;align-items:center;justify-content:center;flex:1;
+        color:var(--dsw-alias-text-tertiary,#6e6e78);font-size:11.5px;min-height:120px}
+      .arena-openbtn{margin-left:auto;font:inherit;font-size:11px;padding:1px 7px;border-radius:5px;
+        background:var(--dsw-alias-bg-overlay,#27272c);
+        border:1px solid var(--dsw-alias-border-default,#3a3a41);
+        color:var(--dsw-alias-text-secondary,#a1a1aa);cursor:pointer;white-space:nowrap}
+      .arena-openbtn:hover{color:var(--dsw-alias-accent,#5e98f6);
+        border-color:var(--dsw-alias-accent,#5e98f6)}
       .arena-tip{position:absolute;z-index:8;pointer-events:none;min-width:120px;max-width:340px;
         background:var(--dsw-alias-bg-overlay,#27272c);
         border:1px solid var(--dsw-alias-border-default,#3a3a41);border-radius:8px;
@@ -306,6 +363,10 @@ window.__ModuleLoader__.load({
       .arena-empty{display:flex;align-items:center;justify-content:center;flex:1;
         color:var(--dsw-alias-text-tertiary,#6e6e78);font-size:13px;padding:40px;text-align:center}
       .arena-err{color:var(--dsw-alias-danger,#da6c6c)}
+      .arena-notice{margin:8px 18px 0;padding:7px 11px;border-radius:8px;font-size:11.5px;
+        color:var(--dsw-alias-danger,#da6c6c);
+        background:color-mix(in srgb,var(--dsw-alias-danger,#da6c6c) 12%,transparent);
+        border:1px solid color-mix(in srgb,var(--dsw-alias-danger,#da6c6c) 32%,transparent)}
       .arena-ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;
         align-items:center;justify-content:center;z-index:60;padding:24px}
       .arena-modal{background:var(--dsw-alias-bg-base,#18181b);border-radius:14px;
@@ -375,11 +436,6 @@ window.__ModuleLoader__.load({
     function fmtK(n) {
       if (n === null || n === undefined) return '—';
       return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n));
-    }
-
-    function fmtCost(c) {
-      if (!c || c.amount === null || c.amount === undefined) return '—';
-      return `$${Number(c.amount).toFixed(4)}`;
     }
 
     function fmtMs(ms) {
@@ -581,6 +637,70 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
 
         // ── chart data helpers ───────────────────────────────────────────
 
+    const CATEGORY_ORDER = ['system', 'tools', 'user', 'inject', 'skill', 'toolCalls', 'thinking', 'answers'];
+    const CATEGORY_COLORS = {
+      system: '#818cf8',
+      tools: '#f59e0b',
+      user: '#22c55e',
+      inject: '#a855f7',
+      skill: '#fb923c',
+      toolCalls: '#2dd4bf',
+      thinking: '#a78bfa',
+      answers: '#f472b6',
+    };
+
+    function clampNum(v, lo, hi) {
+      return Math.max(lo, Math.min(hi, v));
+    }
+
+    /** Smallest 1/2/5 x 10^n step that is >= min. */
+    function niceTick(min) {
+      const safe = Math.max(1e-9, Number(min) || 1);
+      const p = Math.pow(10, Math.floor(Math.log10(safe)));
+      const n = safe / p;
+      return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
+    }
+
+    const TIME_TICKS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600, 7200];
+
+    function niceTimeTick(minSec) {
+      for (const v of TIME_TICKS) if (v >= minSec) return v;
+      return 14400;
+    }
+
+    /** Total tokens a track consumed: prompt + output + cache read + write. */
+    function totalTokensOf(track) {
+      const u = track?.usage || {};
+      return (u.input ?? 0) + (u.output ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0);
+    }
+
+    /**
+     * Token composition for one track, normalized to a fixed shape.
+     *
+     * Runs recorded before the composition fold existed fall back to what the
+     * plain usage can say: output is split into thinking (reasoning tokens) and
+     * answers, and nothing is invented for prompt categories.
+     */
+    function compositionOf(track) {
+      const c = track?.composition;
+      if (c && c.total && c.totalTokens > 0) {
+        return {
+          parts: { ...c.total },
+          total: c.totalTokens,
+          cacheHitRate: c.cacheHitRate ?? 0,
+          steps: Array.isArray(c.steps) ? c.steps : [],
+        };
+      }
+      const u = track?.usage || {};
+      const total = totalTokensOf(track);
+      const parts = { system: 0, tools: 0, user: 0, inject: 0, skill: 0, toolCalls: 0, thinking: u.reasoning ?? 0, answers: 0 };
+      parts.answers = Math.max(0, (u.output ?? 0) - (u.reasoning ?? 0));
+      const cacheHitRate = (u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0) > 0
+        ? (u.cacheRead ?? 0) / ((u.input ?? 0) + (u.cacheRead ?? 0) + (u.cacheWrite ?? 0))
+        : 0;
+      return { parts, total, cacheHitRate, steps: [] };
+    }
+
     /** Per-step series for a track, falling back to one synthetic point. */
     function stepsOf(track) {
       const list = Array.isArray(track.steps) ? track.steps : [];
@@ -651,7 +771,7 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
         .replace('{total}', String(total));
     }
 
-    /** Highest step number in one turn, from a cumulative series. */
+    /** Highest step number in one turn, from a list of {turn, step} points. */
     function turnMaxStep(pts, turn) {
       let m = 0;
       for (const p of pts) if (p.turn === turn && p.step > m) m = p.step;
@@ -693,6 +813,81 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
       }
     }
 
+    /** Ctrl+wheel zoom on an element; calls `factor(direction)` on each notch. */
+    function useCtrlWheelZoom(ref, onZoom) {
+      useEffect(() => {
+        const el = ref.current;
+        if (!el || typeof el.addEventListener !== 'function') return undefined;
+        const handler = (e) => {
+          if (!e.ctrlKey) return;
+          e.preventDefault();
+          onZoom(e.deltaY < 0 ? 1.2 : 1 / 1.2);
+        };
+        el.addEventListener('wheel', handler, { passive: false });
+        return () => el.removeEventListener('wheel', handler);
+      }, [ref, onZoom]);
+    }
+
+    /**
+     * Observe an element's content width so a short plot can still fill the
+     * panel. Fixed pixels-per-step decides how wide the data is; this only
+     * says how much empty canvas surrounds it, never rescaling the axis.
+     */
+    function useElementWidth(ref) {
+      const [width, setWidth] = useState(0);
+      useEffect(() => {
+        const el = ref.current;
+        if (!el || typeof ResizeObserver === 'undefined') return undefined;
+        const measure = () => {
+          const w = el.clientWidth;
+          if (typeof w === 'number' && w > 0) setWidth(w);
+        };
+        measure();
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        return () => ro.disconnect();
+      }, [ref]);
+      return width;
+    }
+
+    /** Split a label into up to `maxLines` wrapped lines. */
+    function wrapTextLines(text, maxChars, maxLines = 2) {
+      const s = String(text ?? '').trim();
+      if (!s) return ['—'];
+      const words = s.split(/\s+/).filter(Boolean);
+      const lines = [];
+      let cur = '';
+      const push = (v) => {
+        if (v) lines.push(v);
+      };
+      for (const w of words) {
+        if (!cur) {
+          if (w.length <= maxChars) cur = w;
+          else {
+            let rest = w;
+            while (rest.length > maxChars) {
+              push(rest.slice(0, maxChars));
+              rest = rest.slice(maxChars);
+            }
+            cur = rest;
+          }
+        } else if ((cur + ' ' + w).length <= maxChars) {
+          cur += ' ' + w;
+        } else {
+          push(cur);
+          cur = w.length <= maxChars ? w : w.slice(0, maxChars);
+        }
+      }
+      push(cur);
+      if (lines.length > maxLines) {
+        const kept = lines.slice(0, maxLines);
+        const last = kept[maxLines - 1];
+        kept[maxLines - 1] = last.length >= maxChars ? `${last.slice(0, maxChars - 1)}…` : `${last}…`;
+        return kept;
+      }
+      return lines.length ? lines : ['—'];
+    }
+
     function Tip({ tip }) {
       if (!tip) return null;
       return h(
@@ -712,32 +907,43 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
 
     // ───────────────────────────────────────────── charts (hand-rolled SVG)
 
+    /**
+     * Cumulative output token trend.
+     *
+     * X ticks sit at a fixed pixel distance (px per step); the plot scrolls
+     * horizontally instead of squeezing more steps into the same width, and
+     * Ctrl+wheel zooms the distance. Y scale adapts to the data.
+     */
     function TokenTrend({ tracks, t }) {
       const [hover, setHover] = useState(null);
+      const [px, setPx] = useState(18);
       const wrapRef = useRef(null);
       const svgRef = useRef(null);
+      const scrollRef = useRef(null);
+      const availW = useElementWidth(scrollRef);
+      useCtrlWheelZoom(wrapRef, (f) => setPx((p) => clampNum(p * f, 5, 120)));
 
       const series = tracks
         .map((x, i) => ({ track: x, color: hueFor(i), pts: cumulativeSeries(x) }))
         .filter((s) => s.pts.length > 0);
 
-      const W = 600;
-      const H = 190;
-      const padL = 44;
+      const H = 200;
+      const padL = 48;
+      const padR = 18;
+      const padT = 10;
       const padB = 46;
-      const iw = W - padL - 8;
-      const ih = H - padB - 8;
+      const ih = H - padT - padB;
+
+      const maxOrd = Math.max(...series.map((s) => s.pts[s.pts.length - 1].ordinal), 0) || 1;
+      const dataW = padL + maxOrd * px + padR;
+      const W = Math.max(dataW, availW || 0);
 
       const maxCum = Math.max(...series.map((s) => s.pts[s.pts.length - 1].cumOut), 0);
       const scale = niceScale(maxCum, 4);
       const { step, top } = scale;
 
-      const maxOrd = Math.max(...series.map((s) => s.pts[s.pts.length - 1].ordinal), 0);
-      const xAxis = niceScale(Math.max(1, maxOrd), 4);
-      const xTop = Math.max(xAxis.top, maxOrd || 1);
-
-      const xOf = (ord) => padL + (iw * ord) / xTop;
-      const yOf = (v) => 8 + ih - ih * Math.min(v / top, 1);
+      const xOf = (ord) => padL + ord * px;
+      const yOf = (v) => padT + ih - ih * Math.min(v / top, 1);
 
       const hitsAt = (k) =>
         series
@@ -751,88 +957,85 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
         if (first) {
           tip = {
             ...hover,
-            title: tipTitle(
-              t,
-              first.point.turn,
-              first.point.step,
-              turnMaxStep(first.pts, first.point.turn),
-            ),
+            title: tipTitle(t, first.point.turn, first.point.step, turnMaxStep(first.pts, first.point.turn)),
             rows: hits.map((s) => ({
               color: s.color,
-              text: `${shortLabel(s.track.modelName ?? s.track.model, 20)} · ${t('tipCum')} ${fmtK(s.point.cumOut)} · ${fmtDur(s.point.ms)}`,
+              text: `${s.track.modelName ?? s.track.model} · ${t('tipCum')} ${fmtK(s.point.cumOut)} · ${fmtDur(s.point.ms)}`,
             })),
           };
         }
       }
 
-      const children = [];
-
-      // Horizontal grid + y labels.
+      const yLabels = [];
       for (let i = 0; i <= scale.ticks; i += 1) {
-        const y = 8 + ih - (ih * i) / scale.ticks;
-        const v = step * i;
-        if (i > 0) {
-          children.push(
-            h('line', {
-              key: `gy${i}`,
-              x1: padL,
-              y1: y,
-              x2: padL + iw,
-              y2: y,
-              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-              strokeDasharray: '3 4',
-            }),
-          );
-        }
-        children.push(
+        const y = padT + ih - (ih * i) / scale.ticks;
+        yLabels.push(
           h(
             'text',
             {
               key: `yl${i}`,
-              x: padL - 7,
+              x: padL - 8,
               y,
               textAnchor: 'end',
               fontSize: 9,
               fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
               fontFamily: 'Consolas,monospace',
             },
-            fmtAxis(v),
+            fmtAxis(step * i),
           ),
         );
       }
 
-      // Axes.
+      const children = [];
+
+      for (let i = 0; i <= scale.ticks; i += 1) {
+        const y = padT + ih - (ih * i) / scale.ticks;
+        if (i > 0) {
+          children.push(
+            h('line', {
+              key: `gy${i}`,
+              x1: padL,
+              y1: y,
+              x2: W - padR,
+              y2: y,
+              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+              strokeDasharray: '3 4',
+            }),
+          );
+        }
+      }
+
       children.push(
-        h('line', {
-          key: 'axisY',
-          x1: padL,
-          y1: 8,
-          x2: padL,
-          y2: 8 + ih,
-          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-        }),
+        h('line', { key: 'axisY', x1: padL, y1: padT, x2: padL, y2: padT + ih, stroke: 'var(--dsw-alias-border-subtle,#2d2d33)' }),
       );
       children.push(
-        h('line', {
-          key: 'axisX',
-          x1: padL,
-          y1: 8 + ih,
-          x2: padL + iw,
-          y2: 8 + ih,
-          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-        }),
+        h('line', { key: 'axisX', x1: padL, y1: padT + ih, x2: W - padR, y2: padT + ih, stroke: 'var(--dsw-alias-border-subtle,#2d2d33)' }),
       );
 
-      // X ticks in step ordinals.
-      for (let i = 0; i <= xAxis.ticks; i += 1) {
-        const v = xAxis.step * i;
+      // X ticks: constant pixel distance per step; label every N steps so the
+      // labels never collide, regardless of zoom.
+      const tickEvery = niceTick(54 / px);
+      for (let ord = 0; ord <= maxOrd; ord += tickEvery) {
+        const v = Math.round(ord);
+        children.push(
+          h('line', {
+            key: `gx${v}`,
+            x1: xOf(ord),
+            y1: padT,
+            x2: xOf(ord),
+            y2: padT + ih,
+            stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+            strokeDasharray: '3 4',
+            opacity: 0.6,
+          }),
+        );
         children.push(
           h(
             'text',
             {
-              key: `xl${i}`,
-              x: xOf(v),
-              y: 8 + ih + 11,
+              key: `xl${v}`,
+              x: xOf(ord),
+              y: padT + ih + 12,
               textAnchor: 'middle',
               fontSize: 9,
               fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
@@ -843,7 +1046,6 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
         );
       }
 
-      // Series lines + endpoint dots.
       for (const s of series) {
         const pts = [[xOf(0), yOf(0)]];
         for (const p of s.pts) pts.push([xOf(p.ordinal), yOf(p.cumOut)]);
@@ -859,21 +1061,18 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
             strokeLinecap: 'round',
           }),
         );
-        children.push(
-          h('circle', { key: `end-${s.track.id}`, cx: last[0], cy: last[1], r: 2.8, fill: s.color }),
-        );
+        children.push(h('circle', { key: `end-${s.track.id}`, cx: last[0], cy: last[1], r: 2.8, fill: s.color }));
       }
 
-      // Hover crosshair + highlighted points.
       if (hover) {
         const hits = hitsAt(hover.k);
         children.push(
           h('line', {
             key: 'crosshair',
             x1: xOf(hover.k),
-            y1: 8,
+            y1: padT,
             x2: xOf(hover.k),
-            y2: 8 + ih,
+            y2: padT + ih,
             stroke: 'var(--dsw-alias-text-secondary,#a1a1aa)',
             strokeDasharray: '2 3',
             opacity: 0.75,
@@ -896,231 +1095,331 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
 
       children.push(
         h(
-          'text',
+          'rect',
           {
-            key: 'axisName',
-            x: padL + iw / 2,
-            y: H - 6,
-            textAnchor: 'middle',
-            fontSize: 9,
-            fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-          },
-          t('axisStep'),
-        ),
-      );
-
-      // Transparent hit area: maps the pointer to the nearest step ordinal.
-      children.push(
-        h('rect', {
-          key: 'hit',
-          x: padL,
-          y: 8,
-          width: iw,
-          height: ih,
-          fill: 'transparent',
-          pointerEvents: 'all',
-          style: { cursor: 'crosshair' },
-          onMouseMove: (e) => {
-            const svg = svgRef.current;
-            if (!svg) return;
-            const p = svgPoint(svg, e.clientX, e.clientY);
-            if (!p) return;
-            const ord = Math.round(((p.x - padL) / iw) * xTop);
-            const k = Math.max(1, Math.min(maxOrd || 1, ord));
-            if (!hitsAt(k).length) return;
-            setHover({ k, ...pointerPos(e, wrapRef) });
-          },
-          onMouseLeave: () => setHover(null),
-        }),
-      );
-
-      return h(
-        'div',
-        { className: 'arena-chart', ref: wrapRef },
-        h(
-          'svg',
-          { viewBox: `0 0 ${W} ${H}`, ref: svgRef, style: { width: '100%', flex: 1, minHeight: 0 } },
-          children,
-        ),
-        h(Tip, { tip }),
-      );
-    }
-
-    function TokenComposition({ tracks, t }) {
-      const [hover, setHover] = useState(null);
-      const wrapRef = useRef(null);
-
-      const items = tracks.filter((x) => (x.usage?.input ?? 0) + (x.usage?.output ?? 0) > 0);
-      const W = 300;
-      const H = 190;
-      const padL = 32;
-      const padB = 48;
-      const iw = W - padL - 10;
-      const ih = H - padB - 8;
-      const total = (x) => (x.usage?.cacheRead ?? 0) + (x.usage?.input ?? 0) + (x.usage?.output ?? 0);
-      const maxTotal = Math.max(...items.map(total), 0);
-      const scale = niceScale(maxTotal, 3);
-      const { step, top } = scale;
-
-      const TYPE = [
-        ['var(--dsw-alias-text-tertiary,#6e6e78)', 'cacheRead'],
-        ['#5ec4ce', 'input'],
-        ['#5e98f6', 'output'],
-      ];
-
-      const slot = iw / Math.max(1, items.length);
-      const bw = Math.min(34, slot * 0.54);
-
-      let tip = null;
-      if (hover) {
-        const x = items[hover.i];
-        if (x) {
-          const u = x.usage || {};
-          const rows = [];
-          if (u.cacheRead) rows.push({ color: TYPE[0][0], text: `${t('cacheRead')} ${fmtK(u.cacheRead)}` });
-          if (u.input) rows.push({ color: TYPE[1][0], text: `${t('input')} ${fmtK(u.input)}` });
-          if (u.output) rows.push({ color: TYPE[2][0], text: `${t('output')} ${fmtK(u.output)}` });
-          if (u.reasoning) rows.push({ color: null, text: `${t('tipReasoning')} ${fmtK(u.reasoning)}` });
-          rows.push({ color: null, text: `${t('tipSum')} ${fmtK(total(x))} · ${t('tipSteps')} ${u.steps ?? 0}` });
-          tip = { ...hover, title: x.modelName ?? x.model, rows };
-        }
-      }
-
-      const children = [];
-
-      for (let i = 0; i <= scale.ticks; i += 1) {
-        const y = 8 + ih - (ih * i) / scale.ticks;
-        if (i > 0) {
-          children.push(
-            h('line', {
-              key: `cg${i}`,
-              x1: padL,
-              y1: y,
-              x2: padL + iw,
-              y2: y,
-              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-              strokeDasharray: '3 4',
-            }),
-          );
-        }
-        children.push(
-          h(
-            'text',
-            {
-              key: `cl${i}`,
-              x: padL - 6,
-              y,
-              textAnchor: 'end',
-              fontSize: 8.5,
-              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-              fontFamily: 'Consolas,monospace',
-            },
-            fmtAxis(step * i),
-          ),
-        );
-      }
-
-      children.push(
-        h('line', {
-          key: 'caxis',
-          x1: padL,
-          y1: 8 + ih,
-          x2: padL + iw,
-          y2: 8 + ih,
-          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-        }),
-      );
-
-      items.forEach((x, i) => {
-        const cx = padL + slot * (i + 0.5) - bw / 2;
-        let cur = 8 + ih;
-        const dim = hover && hover.i !== i;
-        for (const [color, key] of TYPE) {
-          const val = x.usage?.[key] ?? 0;
-          if (!val) continue;
-          const hh = (ih * val) / top;
-          const y = cur - hh;
-          cur = y;
-          children.push(
-            h('rect', {
-              key: `b${x.id}-${key}`,
-              x: cx,
-              y,
-              width: bw,
-              height: hh,
-              fill: color,
-              rx: 1.5,
-              opacity: dim ? 0.55 : 1,
-            }),
-          );
-        }
-        children.push(
-          h(
-            'text',
-            {
-              key: `bl${x.id}`,
-              x: cx + bw / 2,
-              y: 8 + ih + 11,
-              textAnchor: 'middle',
-              fontSize: 9,
-              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-              fontFamily: 'Consolas,monospace',
-            },
-            shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
-          ),
-        );
-      });
-
-      // Full-slot hit areas so a thin bar is still easy to hover.
-      items.forEach((x, i) => {
-        children.push(
-          h('rect', {
-            key: `hit-${x.id}`,
-            x: padL + slot * i,
-            y: 8,
-            width: slot,
+            key: 'hit',
+            x: padL,
+            y: padT,
+            width: W - padL - padR,
             height: ih,
             fill: 'transparent',
             pointerEvents: 'all',
-            style: { cursor: 'pointer' },
-            onMouseMove: (e) => setHover({ i, ...pointerPos(e, wrapRef) }),
+            style: { cursor: 'crosshair' },
+            onMouseMove: (e) => {
+              const svg = svgRef.current;
+              if (!svg) return;
+              const p = svgPoint(svg, e.clientX, e.clientY);
+              if (!p) return;
+              const ord = Math.round((p.x - padL) / px);
+              const k = clampNum(ord, 1, maxOrd);
+              if (!hitsAt(k).length) return;
+              setHover({ k, ...pointerPos(e, wrapRef) });
+            },
             onMouseLeave: () => setHover(null),
-          }),
-        );
-      });
+          },
+        ),
+      );
 
       return h(
         'div',
         { className: 'arena-chart', ref: wrapRef },
         h(
-          'svg',
-          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-          children,
+          'div',
+          { className: 'arena-gutter', style: { width: padL, height: H } },
+          h('svg', { width: padL, height: H, viewBox: `0 0 ${padL} ${H}`, style: { display: 'block' } }, yLabels),
         ),
+        h(
+          'div',
+          { className: 'arena-chart-scroll', ref: scrollRef },
+          h(
+            'svg',
+            { width: W, height: H, viewBox: `0 0 ${W} ${H}`, ref: svgRef, style: { display: 'block', flex: '0 0 auto' } },
+            children,
+          ),
+        ),
+        h('div', { className: 'arena-zoomhint' }, `${t('zoomHint')} · ${t('axisStep')}`),
         h(Tip, { tip }),
       );
     }
 
-    function Timeline({ tracks, t }) {
+    /**
+     * Token composition — what the consumed tokens were spent on.
+     *
+     * Donut + legend for the chosen track (system prompt, tool definitions,
+     * user messages, injected context, skill injection, tool calls, model
+     * thinking, model answers), the cache hit rate, and a per-step stacked
+     * strip along the bottom that zooms with Ctrl+wheel.
+     */
+    function TokenComposition({ tracks, t }) {
+      const [sel, setSel] = useState(0);
+      const [px, setPx] = useState(8);
       const [hover, setHover] = useState(null);
       const wrapRef = useRef(null);
+      const stripRef = useRef(null);
+      useCtrlWheelZoom(wrapRef, (f) => setPx((p) => clampNum(p * f, 3, 80)));
 
-      const W = 600;
-      const H = 168;
-      const padL = 82;
-      const padR = 12;
-      const padB = 30;
-      const iw = W - padL - padR;
-      const ih = H - padB - 12;
+      const items = tracks.filter((x) => totalTokensOf(x) > 0 || (x.composition && x.composition.totalTokens > 0));
+      if (items.length === 0) {
+        return h('div', { className: 'arena-empty-mini' }, t('noTokenData'));
+      }
+      const idx = clampNum(sel, 0, items.length - 1);
+      const track = items[idx];
+      const comp = compositionOf(track);
+      const parts = comp.parts;
+      const total = comp.total || 1;
+      const steps = comp.steps || [];
+
+      // ── donut
+      const R = 46;
+      const SW = 13;
+      const C = R + SW + 2;
+      const SIZE = C * 2;
+      const circ = 2 * Math.PI * R;
+      let acc = 0;
+      const arcs = [];
+      for (const k of CATEGORY_ORDER) {
+        const v = parts[k] ?? 0;
+        if (v <= 0) continue;
+        const len = (v / total) * circ;
+        arcs.push(
+          h('circle', {
+            key: k,
+            cx: C,
+            cy: C,
+            r: R,
+            fill: 'none',
+            stroke: CATEGORY_COLORS[k],
+            strokeWidth: SW,
+            strokeDasharray: `${len} ${circ - len}`,
+            strokeDashoffset: -acc,
+            transform: `rotate(-90 ${C} ${C})`,
+            opacity: hover === k ? 1 : 0.92,
+          }),
+        );
+        acc += len;
+      }
+
+      const donut = h(
+        'div',
+        { className: 'arena-donut', style: { width: SIZE, height: SIZE } },
+        h('svg', { width: SIZE, height: SIZE, viewBox: `0 0 ${SIZE} ${SIZE}` }, arcs),
+        h(
+          'div',
+          { className: 'arena-donut-center' },
+          h('div', { className: 'dv' }, fmtK(comp.total)),
+          h('div', { className: 'dl' }, t('tokenUsageLabel')),
+        ),
+      );
+
+      // ── legend
+      const legend = h(
+        'div',
+        { className: 'arena-cats' },
+        CATEGORY_ORDER.map((k) => {
+          const v = parts[k] ?? 0;
+          const pct = total > 0 ? (v / total) * 100 : 0;
+          return h(
+            'div',
+            {
+              className: 'arena-cat',
+              key: k,
+              onMouseEnter: () => setHover(k),
+              onMouseLeave: () => setHover(null),
+            },
+            h('span', { className: 'sw', style: { background: CATEGORY_COLORS[k] } }),
+            h(
+              'span',
+              { className: 'body' },
+              h('span', { className: 'row1' }, h('span', { className: 'nm' }, t('cat_' + k)), h('span', { className: 'pct' }, `${pct.toFixed(1)}%`)),
+              h('span', { className: 'val' }, `≈ ${fmtK(v)}`),
+            ),
+          );
+        }),
+      );
+
+      // ── per-step strip
+      const stripH = 42;
+      const axisH = 20;
+      const stripPad = 4;
+      const SH = stripH + axisH + 6;
+      const n = steps.length;
+      const maxStepTotal = Math.max(...steps.map((s) => s.total), 1);
+      const SWIDTH = Math.max(n * px + stripPad * 2, 80);
+      const cum = [];
+      let running = 0;
+      for (const s of steps) {
+        running += s.total;
+        cum.push(running);
+      }
+
+      let stripTip = null;
+      if (hover && typeof hover === 'object' && hover.stepIndex != null) {
+        const s = steps[hover.stepIndex];
+        if (s) {
+          const rows = [];
+          for (const k of CATEGORY_ORDER) {
+            const v = s.parts?.[k] ?? 0;
+            if (v > 0) rows.push({ color: CATEGORY_COLORS[k], text: `${t('cat_' + k)} ${fmtK(v)}` });
+          }
+          rows.push({ color: null, text: `${t('tipSum')} ${fmtK(s.total)}` });
+          stripTip = {
+            ...hover,
+            title: tipTitle(t, s.turn, s.step, turnMaxStep(steps, s.turn)),
+            rows,
+          };
+        }
+      }
+
+      const stripChildren = [];
+      if (n > 0) {
+        stripChildren.push(
+          h('line', {
+            key: 'sbase',
+            x1: stripPad,
+            y1: stripPad + stripH,
+            x2: SWIDTH - stripPad,
+            y2: stripPad + stripH,
+            stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+          }),
+        );
+        steps.forEach((s, i) => {
+          const x = stripPad + i * px;
+          const w = Math.max(1, px - (px >= 4 ? 0.5 : 0));
+          let yCursor = stripPad + stripH;
+          for (const k of CATEGORY_ORDER) {
+            const v = s.parts?.[k] ?? 0;
+            if (v <= 0) continue;
+            const hh = (v / maxStepTotal) * stripH;
+            const y = yCursor - hh;
+            stripChildren.push(h('rect', { key: `${i}-${k}`, x, y, width: w, height: Math.max(hh, 0.5), fill: CATEGORY_COLORS[k] }));
+            yCursor = y;
+          }
+        });
+        // cumulative token axis labels at four positions
+        for (let j = 0; j <= 4; j += 1) {
+          const f = j / 4;
+          const i = Math.round(f * (n - 1));
+          const x = stripPad + i * px + px / 2;
+          const label = j === 0 ? '0' : fmtAxis(cum[i] ?? 0);
+          stripChildren.push(
+            h(
+              'text',
+              {
+                key: `sa${j}`,
+                x,
+                y: stripPad + stripH + 14,
+                textAnchor: j === 0 ? 'start' : j === 4 ? 'end' : 'middle',
+                fontSize: 8.5,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                fontFamily: 'Consolas,monospace',
+              },
+              label,
+            ),
+          );
+        }
+        stripChildren.push(
+          h('rect', {
+            key: 'shit',
+            x: 0,
+            y: 0,
+            width: SWIDTH,
+            height: SH,
+            fill: 'transparent',
+            pointerEvents: 'all',
+            onMouseMove: (e) => {
+              const svg = stripRef.current;
+              if (!svg) return;
+              const p = svgPoint(svg, e.clientX, e.clientY);
+              if (!p) return;
+              const stepIndex = clampNum(Math.round((p.x - stripPad - px / 2) / px), 0, n - 1);
+              setHover({ stepIndex, ...pointerPos(e, wrapRef) });
+            },
+            onMouseLeave: () => setHover(null),
+          }),
+        );
+      }
+
+      const tabs =
+        items.length > 1
+          ? h(
+              'div',
+              { className: 'arena-tabs' },
+              items.map((x, i) =>
+                h(
+                  'button',
+                  {
+                    key: x.id,
+                    className: `arena-tab${i === idx ? ' on' : ''}`,
+                    onClick: () => {
+                      setSel(i);
+                      setHover(null);
+                    },
+                  },
+                  h('span', { className: 'sw', style: { background: hueFor(tracks.indexOf(x)) } }),
+                  h('span', { className: 'tname' }, x.modelName ?? x.model),
+                ),
+              ),
+            )
+          : null;
+
+      return h(
+        'div',
+        { className: 'arena-chart arena-comp', ref: wrapRef },
+        h(
+          'div',
+          { className: 'arena-comp-top' },
+          tabs,
+          h('span', { className: 'arena-cachehit' }, `${t('cacheHit')} ${(comp.cacheHitRate * 100).toFixed(2)}%`),
+        ),
+        h('div', { className: 'arena-comp-main' }, donut, legend),
+        n > 0 &&
+          h(
+            'div',
+            { className: 'arena-chart-scroll arena-strip-scroll' },
+            h(
+              'svg',
+              { width: SWIDTH, height: SH, viewBox: `0 0 ${SWIDTH} ${SH}`, ref: stripRef, style: { display: 'block', flex: '0 0 auto' } },
+              stripChildren,
+            ),
+          ),
+        h(Tip, { tip: stripTip }),
+      );
+    }
+
+    /**
+     * Timeline — one row per track, bar length is elapsed time.
+     *
+     * The x axis keeps a fixed pixel distance per second and scrolls
+     * horizontally; Ctrl+wheel zooms. Model names wrap in the left gutter
+     * instead of being cut off.
+     */
+    function Timeline({ tracks, t }) {
+      const [hover, setHover] = useState(null);
       const started = tracks.filter((x) => x.startedAt);
       const t0 = started.length ? Math.min(...started.map((x) => x.startedAt)) : Date.now();
       const t1 = started.length
         ? Math.max(...started.map((x) => x.endedAt ?? Date.now()), t0 + 1)
         : t0 + 1000;
       const span = Math.max(1, t1 - t0);
-      const rh = ih / Math.max(1, tracks.length);
+      const spanSec = span / 1000;
+      const [pxPerSec, setPxPerSec] = useState(14);
+      const wrapRef = useRef(null);
+      const plotRef = useRef(null);
+      const scrollRef = useRef(null);
+      const availW = useElementWidth(scrollRef);
+      useCtrlWheelZoom(wrapRef, (f) => setPxPerSec((p) => clampNum(p * f, 2, 400)));
 
-      const tickCount = 4;
+      const rowH = 36;
+      const padT = 10;
+      const padB = 28;
+      const labelW = 168;
+      const padR = 16;
+      const H = padT + tracks.length * rowH + padB;
+      const dataW = Math.max(120, spanSec * pxPerSec);
+      const iw = Math.max(dataW, (availW || 0) - padR);
+      const W = iw + padR;
+
+      const xOf = (ms) => ((ms - t0) / 1000) * pxPerSec;
 
       let tip = null;
       if (hover) {
@@ -1133,24 +1432,48 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
           ];
           if (x.startedAt) rows.push({ color: null, text: `${t('tipStart')} +${fmtDur(x.startedAt - t0)}` });
           if (x.endedAt) rows.push({ color: null, text: `${t('tipEnd')} +${fmtDur(x.endedAt - t0)}` });
-          rows.push({ color: null, text: `${t('tipSteps')} ${x.usage?.steps ?? 0} · ${t('output')} ${fmtK(x.usage?.output)}` });
+          rows.push({ color: null, text: `${t('tipSteps')} ${x.usage?.steps ?? 0} · ${t('tokenConsumed')} ${fmtK(totalTokensOf(x))}` });
           tip = { ...hover, title: x.modelName ?? x.model, rows };
         }
       }
 
-      const children = [];
+      // left gutter: wrapped model names
+      const gutter = [];
+      tracks.forEach((x, i) => {
+        const cy = padT + rowH * i + rowH / 2;
+        const lines = wrapTextLines(x.modelName ?? x.model, 17, 2);
+        const startY = cy - ((lines.length - 1) * 11) / 2 + 3.2;
+        gutter.push(
+          h(
+            'text',
+            {
+              key: `tn${x.id}`,
+              x: labelW - 10,
+              y: startY,
+              textAnchor: 'end',
+              fontSize: 9.5,
+              fill: hover && hover.i === i ? 'var(--dsw-alias-text-primary,#ededf0)' : 'var(--dsw-alias-text-secondary,#a1a1aa)',
+              fontFamily: 'Consolas,monospace',
+            },
+            lines.map((line, li) => h('tspan', { key: li, x: labelW - 10, dy: li === 0 ? 0 : 11 }, line)),
+          ),
+        );
+      });
 
-      for (let i = 0; i <= tickCount; i += 1) {
-        const x = padL + (iw * i) / tickCount;
-        const elapsed = (span * i) / tickCount;
-        if (i > 0) {
+      const children = [];
+      // x ticks: fixed px per second, label interval chosen so labels stay readable
+      const tickSec = niceTimeTick(64 / pxPerSec);
+      for (let sec = 0; sec <= spanSec + 0.0001; sec += tickSec) {
+        const x = sec * pxPerSec;
+        if (x > iw + 0.5) break;
+        if (sec > 0) {
           children.push(
             h('line', {
-              key: `tg${i}`,
+              key: `tg${sec}`,
               x1: x,
-              y1: 10,
+              y1: padT,
               x2: x,
-              y2: 10 + ih,
+              y2: padT + tracks.length * rowH,
               stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
               strokeDasharray: '3 4',
             }),
@@ -1160,77 +1483,58 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
           h(
             'text',
             {
-              key: `tt${i}`,
+              key: `tt${sec}`,
               x,
-              y: 10 + ih + 12,
+              y: padT + tracks.length * rowH + 14,
               textAnchor: 'middle',
               fontSize: 9,
               fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
               fontFamily: 'Consolas,monospace',
             },
-            fmtAxisTime(elapsed),
+            fmtAxisTime(sec * 1000),
           ),
         );
       }
-
       children.push(
         h('line', {
           key: 'taxis',
-          x1: padL,
-          y1: 10 + ih,
-          x2: padL + iw,
-          y2: 10 + ih,
+          x1: 0,
+          y1: padT + tracks.length * rowH,
+          x2: iw,
+          y2: padT + tracks.length * rowH,
           stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
       );
 
       tracks.forEach((x, i) => {
-        const y = 10 + rh * i + rh / 2;
+        const cy = padT + rowH * i + rowH / 2;
         const color = hueFor(i);
-        const sx = x.startedAt ? padL + (iw * (x.startedAt - t0)) / span : padL;
-        const ex = x.startedAt
-          ? padL + (iw * ((x.endedAt ?? Date.now()) - t0)) / span
-          : padL;
+        const sx = x.startedAt ? xOf(x.startedAt) : 0;
+        const ex = x.startedAt ? xOf(x.endedAt ?? Date.now()) : 0;
         const bw = Math.max(3, ex - sx);
         const wallMs = x.startedAt ? (x.endedAt ?? Date.now()) - x.startedAt : null;
         const dim = hover && hover.i !== i;
-
-        children.push(
-          h(
-            'text',
-            {
-              key: `tn${x.id}`,
-              x: padL - 9,
-              y,
-              textAnchor: 'end',
-              fontSize: 9.5,
-              fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
-              fontFamily: 'Consolas,monospace',
-            },
-            (x.modelName ?? x.model).slice(0, 13),
-          ),
-        );
         children.push(
           h('rect', {
             key: `tb${x.id}`,
             x: sx,
-            y: y - 5.5,
+            y: cy - 6,
             width: bw,
-            height: 11,
+            height: 12,
             rx: 3,
             fill: color,
             opacity: dim ? 0.35 : x.status === 'running' ? 0.55 : 0.9,
           }),
         );
         if (wallMs !== null) {
-          const atEnd = sx + bw + 6 > padL + iw - 2;
+          const atEnd = sx + bw + 6 > iw - 2;
           children.push(
             h(
               'text',
               {
                 key: `tw${x.id}`,
-                x: atEnd ? Math.min(sx + bw + 6, padL + iw - 2) : sx + bw + 6,
-                y,
+                x: atEnd ? Math.max(0, sx - 6) : sx + bw + 6,
+                y: cy + 3.2,
                 textAnchor: atEnd ? 'end' : 'start',
                 fontSize: 8.5,
                 fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
@@ -1242,15 +1546,15 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
         }
       });
 
-      // Row hit bands: hover anywhere on the row to read the track's timing.
+      // row hit bands
       tracks.forEach((x, i) => {
         children.push(
           h('rect', {
             key: `th-${x.id}`,
-            x: padL,
-            y: 10 + rh * i,
+            x: 0,
+            y: padT + rowH * i,
             width: iw,
-            height: rh,
+            height: rowH,
             fill: 'transparent',
             pointerEvents: 'all',
             style: { cursor: 'pointer' },
@@ -1260,251 +1564,35 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
         );
       });
 
-      children.push(
-        h(
-          'text',
-          {
-            key: 'tname',
-            x: padL + iw / 2,
-            y: H - 4,
-            textAnchor: 'middle',
-            fontSize: 9,
-            fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-          },
-          t('axisElapsed'),
-        ),
-      );
-
       return h(
         'div',
         { className: 'arena-chart', ref: wrapRef },
         h(
-          'svg',
-          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-          children,
-        ),
-        h(Tip, { tip }),
-      );
-    }
-
-    function CostBars({ tracks, t }) {
-      const [hover, setHover] = useState(null);
-      const wrapRef = useRef(null);
-
-      const W = 300;
-      const H = 150;
-      const padL = 52;
-      const padB = 30;
-      const iw = W - padL - 10;
-      const ih = H - padB - 22;
-      const priced = tracks.filter((x) => x.cost && x.cost.amount !== null);
-      const unpriced = tracks.length - priced.length;
-
-      // No priced track at all: say so instead of drawing an axis scaled to a
-      // placeholder value.
-      if (priced.length === 0) {
-        return h(
           'div',
-          { className: 'arena-chart' },
+          { className: 'arena-gutter', style: { width: labelW, height: H } },
+          h('svg', { width: labelW, height: H, viewBox: `0 0 ${labelW} ${H}`, style: { display: 'block' } }, gutter),
+        ),
+        h(
+          'div',
+          { className: 'arena-chart-scroll', ref: scrollRef },
           h(
             'svg',
-            { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-            h(
-              'text',
-              {
-                x: W / 2,
-                y: H / 2 - 6,
-                textAnchor: 'middle',
-                fontSize: 11,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-              },
-              t('noPriceAtAll'),
-            ),
-            h(
-              'text',
-              {
-                x: W / 2,
-                y: H / 2 + 12,
-                textAnchor: 'middle',
-                fontSize: 9,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-              },
-              t('noPriceHint'),
-            ),
+            { width: W, height: H, viewBox: `0 0 ${W} ${H}`, ref: plotRef, style: { display: 'block', flex: '0 0 auto' } },
+            children,
           ),
-        );
-      }
-
-      const maxV = Math.max(...priced.map((x) => Number(x.cost.amount)));
-      const scale = niceScale(maxV, 3);
-      const { step, top } = scale;
-      const slot = iw / priced.length;
-      const bw = Math.min(30, slot * 0.46);
-
-      let tip = null;
-      if (hover) {
-        const x = priced[hover.i];
-        if (x) {
-          const u = x.usage || {};
-          tip = {
-            ...hover,
-            title: x.modelName ?? x.model,
-            rows: [
-              { color: hueFor(tracks.indexOf(x)), text: `${t('tipCost')} $${Number(x.cost.amount).toFixed(4)}` },
-              { color: null, text: `${t('input')} ${fmtK(u.input)} · ${t('output')} ${fmtK(u.output)}` },
-              { color: null, text: `${t('tipSteps')} ${u.steps ?? 0}` },
-            ],
-          };
-        }
-      }
-
-      const children = [];
-
-      for (let i = 0; i <= scale.ticks; i += 1) {
-        const y = 8 + ih - (ih * i) / scale.ticks;
-        const v = step * i;
-        if (i > 0) {
-          children.push(
-            h('line', {
-              key: `cg${i}`,
-              x1: padL,
-              y1: y,
-              x2: padL + iw,
-              y2: y,
-              stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-              strokeDasharray: '3 4',
-            }),
-          );
-        }
-        children.push(
-          h(
-            'text',
-            {
-              key: `cl${i}`,
-              x: padL - 6,
-              y,
-              textAnchor: 'end',
-              fontSize: 8.5,
-              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-              fontFamily: 'Consolas,monospace',
-            },
-            fmtAxis(v, '$'),
-          ),
-        );
-      }
-
-      children.push(
-        h('line', {
-          key: 'caxis',
-          x1: padL,
-          y1: 8 + ih,
-          x2: padL + iw,
-          y2: 8 + ih,
-          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-        }),
-      );
-
-      priced.forEach((x, i) => {
-        const cx = padL + slot * (i + 0.5) - bw / 2;
-        const hh = (ih * Number(x.cost.amount)) / top;
-        const dim = hover && hover.i !== i;
-        children.push(
-          h('rect', {
-            key: `cb${x.id}`,
-            x: cx,
-            y: 8 + ih - hh,
-            width: bw,
-            height: Math.max(2, hh),
-            rx: 2,
-            fill: hueFor(tracks.indexOf(x)),
-            opacity: dim ? 0.5 : 0.85,
-          }),
-        );
-        children.push(
-          h(
-            'text',
-            {
-              key: `cv${x.id}`,
-              x: cx + bw / 2,
-              y: 8 + ih - hh - 5,
-              textAnchor: 'middle',
-              fontSize: 8.5,
-              fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
-              fontFamily: 'Consolas,monospace',
-            },
-            fmtAxis(Number(x.cost.amount), '$'),
-          ),
-        );
-        children.push(
-          h(
-            'text',
-            {
-              key: `cn${x.id}`,
-              x: cx + bw / 2,
-              y: 8 + ih + 11,
-              textAnchor: 'middle',
-              fontSize: 9,
-              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-              fontFamily: 'Consolas,monospace',
-            },
-            shortLabel(x.modelName ?? x.model, Math.max(6, Math.floor(slot / 5.2))),
-          ),
-        );
-      });
-
-      priced.forEach((x, i) => {
-        children.push(
-          h('rect', {
-            key: `ch-${x.id}`,
-            x: padL + slot * i,
-            y: 8,
-            width: slot,
-            height: ih,
-            fill: 'transparent',
-            pointerEvents: 'all',
-            style: { cursor: 'pointer' },
-            onMouseMove: (e) => setHover({ i, ...pointerPos(e, wrapRef) }),
-            onMouseLeave: () => setHover(null),
-          }),
-        );
-      });
-
-      if (unpriced > 0) {
-        children.push(
-          h(
-            'text',
-            {
-              key: 'unpriced',
-              x: W - 8,
-              y: 12,
-              textAnchor: 'end',
-              fontSize: 8.5,
-              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-            },
-            `${unpriced} ${t('noPrice')}`,
-          ),
-        );
-      }
-
-      return h(
-        'div',
-        { className: 'arena-chart', ref: wrapRef },
-        h(
-          'svg',
-          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-          children,
         ),
+        h('div', { className: 'arena-zoomhint' }, `${t('zoomHint')} · ${t('axisElapsed')}`),
         h(Tip, { tip }),
       );
     }
 
     // ───────────────────────────────────────────── components
-    function TrackCard({ track, index, t, onOpen }) {
+    function TrackCard({ track, index, t, onOpen, onOpenWorkspace }) {
       const tone = STATUS_TONE[track.status] ?? 'muted';
       const live = track.status === 'running' || track.status === 'completed';
       const color = hueFor(index);
       const u = track.usage ?? {};
-      const totalT = (u.input ?? 0) + (u.output ?? 0) + (u.cacheRead ?? 0);
+      const totalT = totalTokensOf(track);
       const wall = track.startedAt ? (track.endedAt ?? Date.now()) - track.startedAt : 0;
 
       return h(
@@ -1535,11 +1623,13 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
           { className: 'arena-meta' },
           `${track.providerName ?? track.provider} · ${t('effortPrefix')}${track.effortName ?? '—'}`,
         ),
+        // Only the total tokens consumed: the input/output split is gone, as
+        // requested — the detailed breakdown lives in the composition chart.
         h(
           'div',
           { className: 'arena-nums' },
-          h('span', { className: 'big' }, live ? fmtK(u.output) : '—'),
-          h('span', { className: 'u' }, live ? `${t('output')} · ${fmtK(u.input)} ${t('input')}` : track.diagnostic ?? ''),
+          h('span', { className: 'big' }, live ? fmtK(totalT) : '—'),
+          h('span', { className: 'u' }, live ? t('tokenConsumed') : track.diagnostic ?? ''),
         ),
         h(
           'div',
@@ -1562,7 +1652,6 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
         h(
           'div',
           { className: 'arena-mini' },
-          h('span', null, fmtCost(track.cost)),
           h('span', null, fmtMs(wall)),
           h('span', null, `${u.steps ?? 0} ${t('stepsUnit')}`),
           track.artifacts ? h('span', { style: { color: 'var(--dsw-alias-success,#4abf85)' } }, `+${track.artifacts.addedLines ?? 0}`) : null,
@@ -1577,19 +1666,24 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
                 t('openSession'),
               )
             : null,
+          onOpenWorkspace
+            ? h(
+                'button',
+                {
+                  className: 'arena-openbtn',
+                  title: track.dir,
+                  onClick: onOpenWorkspace,
+                },
+                t('openWorkspace'),
+              )
+            : null,
         ),
       );
     }
 
     function SummaryRail({ run, t }) {
       const tracks = run.tracks ?? [];
-      const totalTokens = tracks.reduce(
-        (n, x) => n + (x.usage?.input ?? 0) + (x.usage?.output ?? 0),
-        0,
-      );
-      const priced = tracks.filter((x) => x.cost && x.cost.amount !== null);
-      const unpriced = tracks.length - priced.length;
-      const totalCost = priced.reduce((n, x) => n + Number(x.cost.amount), 0);
+      const totalTokens = tracks.reduce((n, x) => n + totalTokensOf(x), 0);
       const started = tracks.filter((x) => x.startedAt);
       const t0 = Math.min(...started.map((x) => x.startedAt), Date.now());
       const t1 = Math.max(...started.map((x) => x.endedAt ?? Date.now()), t0);
@@ -1605,17 +1699,6 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
           { className: 'arena-kpi' },
           h('div', { className: 'v' }, fmtK(totalTokens)),
           h('div', { className: 'l' }, t('totalTokens')),
-        ),
-        h(
-          'div',
-          { className: 'arena-kpi' },
-          h('div', { className: 'v' }, unpriced === tracks.length ? '—' : `$${totalCost.toFixed(4)}`),
-          h(
-            'div',
-            { className: 'l' },
-            t('totalCost'),
-            unpriced > 0 ? h('small', null, ` · ${unpriced} ${t('noPrice')}`) : null,
-          ),
         ),
         h('div', { className: 'arena-kpi' }, h('div', { className: 'v' }, fmtMs(t1 - t0)), h('div', { className: 'l' }, t('wall'))),
         h('div', { className: 'arena-sep' }),
@@ -1667,7 +1750,7 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
       );
     }
 
-    function ResultView({ run, t, onOpen }) {
+    function ResultView({ run, t, onOpen, onOpenWorkspace }) {
       const tracks = run.tracks ?? [];
       return h(
         'div',
@@ -1679,11 +1762,20 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
           h(
             'div',
             { className: 'arena-grid' },
-            tracks.map((x, i) => h(TrackCard, { key: x.id, track: x, index: i, t, onOpen })),
+            tracks.map((x, i) =>
+              h(TrackCard, {
+                key: x.id,
+                track: x,
+                index: i,
+                t,
+                onOpen,
+                onOpenWorkspace: onOpenWorkspace ? () => onOpenWorkspace(x) : null,
+              }),
+            ),
           ),
           h(
             'div',
-            { className: 'arena-charts' },
+            { className: 'arena-charts arena-charts-3' },
             h(
               'div',
               { className: 'arena-panel' },
@@ -1693,32 +1785,14 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
             h(
               'div',
               { className: 'arena-panel' },
-              h('h3', null, t('tokenComposition')),
+              h('h3', null, t('tokenComposition'), h('span', { className: 'hint' }, t('compHint'))),
               h(TokenComposition, { tracks, t }),
-              h(
-                'div',
-                { className: 'arena-legend' },
-                ['cacheRead', 'input', 'output'].map((k, i) =>
-                  h(
-                    'span',
-                    { key: k },
-                    h('i', { style: { background: ['var(--dsw-alias-text-tertiary,#6e6e78)', '#5ec4ce', '#5e98f6'][i] } }),
-                    t(k),
-                  ),
-                ),
-              ),
             ),
             h(
               'div',
               { className: 'arena-panel' },
               h('h3', null, t('timeline'), h('span', { className: 'hint' }, t('allStart'))),
               h(Timeline, { tracks, t }),
-            ),
-            h(
-              'div',
-              { className: 'arena-panel' },
-              h('h3', null, t('costEstimate'), h('span', { className: 'hint' }, t('noPrice'))),
-              h(CostBars, { tracks, t }),
             ),
           ),
         ),
@@ -2036,6 +2110,22 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
         }
       }, []);
 
+      // Open a track's working directory in the host file manager. The Host
+      // verifies the path and hands it to the native opener; a refusal comes
+      // back as a message we surface on the button itself.
+      const [notice, setNotice] = useState(null);
+      const openWorkspace = useCallback(async (runId, track) => {
+        try {
+          await api('/open-workspace', {
+            method: 'POST',
+            body: JSON.stringify({ runId, trackId: track.id }),
+          });
+          setNotice(null);
+        } catch (e) {
+          setNotice(`${t('openWorkspaceFailed')}: ${e.message}`);
+        }
+      }, [t]);
+
       const load = useCallback(async () => {
         try {
           const [cat, list] = await Promise.all([api('/catalog'), api('/runs')]);
@@ -2151,8 +2241,14 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
             t('newRun'),
           ),
         ),
+        notice && h('div', { className: 'arena-notice' }, notice),
         run
-          ? h(ResultView, { run, t, onOpen: openSession })
+          ? h(ResultView, {
+              run,
+              t,
+              onOpen: openSession,
+              onOpenWorkspace: (track) => openWorkspace(run.id, track),
+            })
           : h('div', { className: 'arena-empty' }, t('noRuns')),
         dialog &&
           h(NewRunDialog, {
