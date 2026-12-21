@@ -113,9 +113,8 @@ window.__ModuleLoader__.load({
         openWorkspace: '打开工作区',
         openWorkspaceFailed: '无法打开工作区',
         zoomHint: 'Ctrl+滚轮缩放',
-        compHint: '消耗构成',
+        compHint: '按用途细分',
         noTokenData: '暂无 token 数据',
-        tokenUsageLabel: 'Token 用量',
         cacheHit: '缓存命中',
         cat_system: '系统提示词',
         cat_tools: '工具定义',
@@ -208,9 +207,8 @@ window.__ModuleLoader__.load({
         openWorkspace: 'Open workspace',
         openWorkspaceFailed: 'Could not open workspace',
         zoomHint: 'Ctrl+wheel to zoom',
-        compHint: 'what tokens were spent on',
+        compHint: 'by purpose',
         noTokenData: 'No token data yet',
-        tokenUsageLabel: 'Token usage',
         cacheHit: 'Cache hit',
         cat_system: 'System prompt',
         cat_tools: 'Tool definitions',
@@ -306,36 +304,6 @@ window.__ModuleLoader__.load({
       .arena-chart-scroll{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden}
       .arena-zoomhint{position:absolute;right:8px;top:-2px;font-size:9.5px;
         color:var(--dsw-alias-text-tertiary,#6e6e78);pointer-events:none}
-      .arena-comp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-      .arena-comp-main{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-      .arena-donut{position:relative;flex:0 0 auto}
-      .arena-donut svg{display:block}
-      .arena-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;
-        align-items:center;justify-content:center;pointer-events:none;text-align:center}
-      .arena-donut-center .dv{font-size:15px;font-weight:600;letter-spacing:-.2px;
-        font-variant-numeric:tabular-nums;line-height:1.2}
-      .arena-donut-center .dl{font-size:9.5px;color:var(--dsw-alias-text-tertiary,#6e6e78);margin-top:2px}
-      .arena-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
-        gap:6px 18px;flex:1;min-width:0}
-      .arena-cat{display:flex;align-items:flex-start;gap:8px;padding:3px 4px;border-radius:6px;cursor:default}
-      .arena-cat:hover{background:var(--dsw-alias-bg-overlay,#27272c)}
-      .arena-cat .sw{width:8px;height:8px;border-radius:2px;margin-top:4px;flex:0 0 8px}
-      .arena-cat .body{display:flex;flex-direction:column;min-width:0;flex:1}
-      .arena-cat .row1{display:flex;align-items:baseline;gap:6px}
-      .arena-cat .nm{font-size:11px;color:var(--dsw-alias-text-secondary,#a1a1aa);white-space:nowrap}
-      .arena-cat .pct{margin-left:auto;font-size:10.5px;font-weight:600;font-variant-numeric:tabular-nums}
-      .arena-cat .val{font-size:10px;color:var(--dsw-alias-text-tertiary,#6e6e78);font-variant-numeric:tabular-nums}
-      .arena-tabs{display:flex;flex-wrap:wrap;gap:4px}
-      .arena-tab{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;
-        font:inherit;font-size:11px;border:1px solid var(--dsw-alias-border-subtle,#2d2d33);
-        background:transparent;color:var(--dsw-alias-text-tertiary,#6e6e78);cursor:pointer;max-width:220px}
-      .arena-tab .sw{width:7px;height:7px;border-radius:2px;flex:0 0 7px}
-      .arena-tab .tname{white-space:normal;word-break:break-word;line-height:1.35;text-align:left}
-      .arena-tab.on{background:var(--dsw-alias-bg-overlay,#27272c);color:var(--dsw-alias-text-primary,#ededf0);
-        border-color:var(--dsw-alias-border-default,#3a3a41)}
-      .arena-cachehit{margin-left:auto;font-size:10.5px;color:var(--dsw-alias-text-tertiary,#6e6e78);
-        font-variant-numeric:tabular-nums;white-space:nowrap}
-      .arena-strip-scroll{margin-top:8px;padding-top:4px;border-top:1px solid var(--dsw-alias-border-subtle,#2d2d33)}
       .arena-empty-mini{display:flex;align-items:center;justify-content:center;flex:1;
         color:var(--dsw-alias-text-tertiary,#6e6e78);font-size:11.5px;min-height:120px}
       .arena-openbtn{margin-left:auto;font:inherit;font-size:11px;padding:1px 7px;border-radius:5px;
@@ -1142,251 +1110,166 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
       );
     }
 
-    /**
-     * Token composition — what the consumed tokens were spent on.
-     *
-     * Donut + legend for the chosen track (system prompt, tool definitions,
-     * user messages, injected context, skill injection, tool calls, model
-     * thinking, model answers), the cache hit rate, and a per-step stacked
-     * strip along the bottom that zooms with Ctrl+wheel.
+        /**
+     * Token composition — one vertical stacked bar per track, broken down by
+     * what the tokens were spent on (system prompt, tool definitions, user
+     * messages, injected context, skill injection, tool calls, model thinking,
+     * model answers). Hovering a bar lists its categories; the panel legend
+     * below maps colours to names.
      */
     function TokenComposition({ tracks, t }) {
-      const [sel, setSel] = useState(0);
-      const [px, setPx] = useState(8);
       const [hover, setHover] = useState(null);
       const wrapRef = useRef(null);
-      const stripRef = useRef(null);
-      useCtrlWheelZoom(wrapRef, (f) => setPx((p) => clampNum(p * f, 3, 80)));
 
-      const items = tracks.filter((x) => totalTokensOf(x) > 0 || (x.composition && x.composition.totalTokens > 0));
+      const items = tracks.filter(
+        (x) => totalTokensOf(x) > 0 || (x.composition && x.composition.totalTokens > 0),
+      );
       if (items.length === 0) {
         return h('div', { className: 'arena-empty-mini' }, t('noTokenData'));
       }
-      const idx = clampNum(sel, 0, items.length - 1);
-      const track = items[idx];
-      const comp = compositionOf(track);
-      const parts = comp.parts;
-      const total = comp.total || 1;
-      const steps = comp.steps || [];
 
-      // ── donut
-      const R = 46;
-      const SW = 13;
-      const C = R + SW + 2;
-      const SIZE = C * 2;
-      const circ = 2 * Math.PI * R;
-      let acc = 0;
-      const arcs = [];
-      for (const k of CATEGORY_ORDER) {
-        const v = parts[k] ?? 0;
-        if (v <= 0) continue;
-        const len = (v / total) * circ;
-        arcs.push(
-          h('circle', {
-            key: k,
-            cx: C,
-            cy: C,
-            r: R,
-            fill: 'none',
-            stroke: CATEGORY_COLORS[k],
-            strokeWidth: SW,
-            strokeDasharray: `${len} ${circ - len}`,
-            strokeDashoffset: -acc,
-            transform: `rotate(-90 ${C} ${C})`,
-            opacity: hover === k ? 1 : 0.92,
-          }),
-        );
-        acc += len;
-      }
+      const W = 300;
+      const padL = 32;
+      const padR = 10;
+      const padT = 8;
+      const iw = W - padL - padR;
+      const slot = iw / Math.max(1, items.length);
+      const bw = Math.min(34, slot * 0.54);
+      const labelChars = Math.max(4, Math.floor(slot / 5.2));
 
-      const donut = h(
-        'div',
-        { className: 'arena-donut', style: { width: SIZE, height: SIZE } },
-        h('svg', { width: SIZE, height: SIZE, viewBox: `0 0 ${SIZE} ${SIZE}` }, arcs),
-        h(
-          'div',
-          { className: 'arena-donut-center' },
-          h('div', { className: 'dv' }, fmtK(comp.total)),
-          h('div', { className: 'dl' }, t('tokenUsageLabel')),
-        ),
+      // Wrap the x-axis model names (up to two lines) instead of truncating.
+      const labelLines = items.map((x) =>
+        wrapTextLines(x.modelName ?? x.model, labelChars, 2),
       );
+      const maxLines = Math.max(1, ...labelLines.map((l) => l.length));
+      const padB = 16 + maxLines * 11 + 10;
+      const H = 190;
+      const ih = H - padB - padT;
 
-      // ── legend
-      const legend = h(
-        'div',
-        { className: 'arena-cats' },
-        CATEGORY_ORDER.map((k) => {
-          const v = parts[k] ?? 0;
-          const pct = total > 0 ? (v / total) * 100 : 0;
-          return h(
-            'div',
-            {
-              className: 'arena-cat',
-              key: k,
-              onMouseEnter: () => setHover(k),
-              onMouseLeave: () => setHover(null),
-            },
-            h('span', { className: 'sw', style: { background: CATEGORY_COLORS[k] } }),
-            h(
-              'span',
-              { className: 'body' },
-              h('span', { className: 'row1' }, h('span', { className: 'nm' }, t('cat_' + k)), h('span', { className: 'pct' }, `${pct.toFixed(1)}%`)),
-              h('span', { className: 'val' }, `≈ ${fmtK(v)}`),
-            ),
-          );
-        }),
-      );
+      const comps = items.map((x) => compositionOf(x));
+      const maxTotal = Math.max(...comps.map((c) => c.total), 0);
+      const scale = niceScale(maxTotal, 3);
+      const { step, top } = scale;
 
-      // ── per-step strip
-      const stripH = 42;
-      const axisH = 20;
-      const stripPad = 4;
-      const SH = stripH + axisH + 6;
-      const n = steps.length;
-      const maxStepTotal = Math.max(...steps.map((s) => s.total), 1);
-      const SWIDTH = Math.max(n * px + stripPad * 2, 80);
-      const cum = [];
-      let running = 0;
-      for (const s of steps) {
-        running += s.total;
-        cum.push(running);
-      }
-
-      let stripTip = null;
-      if (hover && typeof hover === 'object' && hover.stepIndex != null) {
-        const s = steps[hover.stepIndex];
-        if (s) {
+      let tip = null;
+      if (hover) {
+        const x = items[hover.i];
+        const comp = comps[hover.i];
+        if (x && comp) {
           const rows = [];
           for (const k of CATEGORY_ORDER) {
-            const v = s.parts?.[k] ?? 0;
+            const v = comp.parts[k] ?? 0;
             if (v > 0) rows.push({ color: CATEGORY_COLORS[k], text: `${t('cat_' + k)} ${fmtK(v)}` });
           }
-          rows.push({ color: null, text: `${t('tipSum')} ${fmtK(s.total)}` });
-          stripTip = {
-            ...hover,
-            title: tipTitle(t, s.turn, s.step, turnMaxStep(steps, s.turn)),
-            rows,
-          };
+          rows.push({ color: null, text: `${t('tipSum')} ${fmtK(comp.total)}` });
+          rows.push({ color: null, text: `${t('cacheHit')} ${(comp.cacheHitRate * 100).toFixed(2)}%` });
+          tip = { ...hover, title: x.modelName ?? x.model, rows };
         }
       }
-
-      const stripChildren = [];
-      if (n > 0) {
-        stripChildren.push(
-          h('line', {
-            key: 'sbase',
-            x1: stripPad,
-            y1: stripPad + stripH,
-            x2: SWIDTH - stripPad,
-            y2: stripPad + stripH,
-            stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
-          }),
-        );
-        steps.forEach((s, i) => {
-          const x = stripPad + i * px;
-          const w = Math.max(1, px - (px >= 4 ? 0.5 : 0));
-          let yCursor = stripPad + stripH;
-          for (const k of CATEGORY_ORDER) {
-            const v = s.parts?.[k] ?? 0;
-            if (v <= 0) continue;
-            const hh = (v / maxStepTotal) * stripH;
-            const y = yCursor - hh;
-            stripChildren.push(h('rect', { key: `${i}-${k}`, x, y, width: w, height: Math.max(hh, 0.5), fill: CATEGORY_COLORS[k] }));
-            yCursor = y;
-          }
-        });
-        // cumulative token axis labels at four positions
-        for (let j = 0; j <= 4; j += 1) {
-          const f = j / 4;
-          const i = Math.round(f * (n - 1));
-          const x = stripPad + i * px + px / 2;
-          const label = j === 0 ? '0' : fmtAxis(cum[i] ?? 0);
-          stripChildren.push(
-            h(
-              'text',
-              {
-                key: `sa${j}`,
-                x,
-                y: stripPad + stripH + 14,
-                textAnchor: j === 0 ? 'start' : j === 4 ? 'end' : 'middle',
-                fontSize: 8.5,
-                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-                fontFamily: 'Consolas,monospace',
-              },
-              label,
-            ),
-          );
-        }
-        stripChildren.push(
-          h('rect', {
-            key: 'shit',
-            x: 0,
-            y: 0,
-            width: SWIDTH,
-            height: SH,
-            fill: 'transparent',
-            pointerEvents: 'all',
-            onMouseMove: (e) => {
-              const svg = stripRef.current;
-              if (!svg) return;
-              const p = svgPoint(svg, e.clientX, e.clientY);
-              if (!p) return;
-              const stepIndex = clampNum(Math.round((p.x - stripPad - px / 2) / px), 0, n - 1);
-              setHover({ stepIndex, ...pointerPos(e, wrapRef) });
-            },
-            onMouseLeave: () => setHover(null),
-          }),
-        );
-      }
-
-      const tabs =
-        items.length > 1
-          ? h(
-              'div',
-              { className: 'arena-tabs' },
-              items.map((x, i) =>
-                h(
-                  'button',
-                  {
-                    key: x.id,
-                    className: `arena-tab${i === idx ? ' on' : ''}`,
-                    onClick: () => {
-                      setSel(i);
-                      setHover(null);
-                    },
-                  },
-                  h('span', { className: 'sw', style: { background: hueFor(tracks.indexOf(x)) } }),
-                  h('span', { className: 'tname' }, x.modelName ?? x.model),
-                ),
-              ),
-            )
-          : null;
 
       return h(
         'div',
-        { className: 'arena-chart arena-comp', ref: wrapRef },
+        { className: 'arena-chart', ref: wrapRef },
         h(
-          'div',
-          { className: 'arena-comp-top' },
-          tabs,
-          h('span', { className: 'arena-cachehit' }, `${t('cacheHit')} ${(comp.cacheHitRate * 100).toFixed(2)}%`),
-        ),
-        h('div', { className: 'arena-comp-main' }, donut, legend),
-        n > 0 &&
-          h(
-            'div',
-            { className: 'arena-chart-scroll arena-strip-scroll' },
-            h(
-              'svg',
-              { width: SWIDTH, height: SH, viewBox: `0 0 ${SWIDTH} ${SH}`, ref: stripRef, style: { display: 'block', flex: '0 0 auto' } },
-              stripChildren,
-            ),
+          'svg',
+          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+          Array.from({ length: scale.ticks + 1 }, (_, i) => {
+            const y = padT + ih - (ih * i) / scale.ticks;
+            return h(
+              Fragment,
+              { key: `c${i}` },
+              i > 0 &&
+                h('line', {
+                  x1: padL,
+                  y1: y,
+                  x2: padL + iw,
+                  y2: y,
+                  stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+                  strokeDasharray: '3 4',
+                }),
+              h(
+                'text',
+                {
+                  x: padL - 6,
+                  y,
+                  textAnchor: 'end',
+                  fontSize: 8.5,
+                  fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                  fontFamily: 'Consolas,monospace',
+                },
+                fmtAxis(step * i),
+              ),
+            );
+          }),
+          h('line', {
+            x1: padL,
+            y1: padT + ih,
+            x2: padL + iw,
+            y2: padT + ih,
+            stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+          }),
+          items.map((x, i) => {
+            const comp = comps[i];
+            const cx = padL + slot * (i + 0.5) - bw / 2;
+            let cur = padT + ih;
+            const dim = hover && hover.i !== i;
+            return h(
+              Fragment,
+              { key: `b${x.id}` },
+              CATEGORY_ORDER.map((k) => {
+                const val = comp.parts[k] ?? 0;
+                if (val <= 0) return null;
+                const hh = (ih * val) / top;
+                const y = cur - hh;
+                cur = y;
+                return h('rect', {
+                  key: k,
+                  x: cx,
+                  y,
+                  width: bw,
+                  height: Math.max(hh, 0.5),
+                  fill: CATEGORY_COLORS[k],
+                  rx: 1.5,
+                  opacity: dim ? 0.5 : 1,
+                });
+              }),
+              h(
+                'text',
+                {
+                  x: cx + bw / 2,
+                  y: padT + ih + 11,
+                  textAnchor: 'middle',
+                  fontSize: 9,
+                  fill: hover && hover.i === i ? 'var(--dsw-alias-text-primary,#ededf0)' : 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                  fontFamily: 'Consolas,monospace',
+                },
+                labelLines[i].map((line, li) =>
+                  h('tspan', { key: li, x: cx + bw / 2, dy: li === 0 ? 0 : 11 }, line),
+                ),
+              ),
+            );
+          }),
+          // Full-slot hit areas so thin bars remain easy to hover.
+          items.map((x, i) =>
+            h('rect', {
+              key: `hit-${x.id}`,
+              x: padL + slot * i,
+              y: padT,
+              width: slot,
+              height: ih + maxLines * 11 + 6,
+              fill: 'transparent',
+              pointerEvents: 'all',
+              style: { cursor: 'pointer' },
+              onMouseMove: (e) => setHover({ i, ...pointerPos(e, wrapRef) }),
+              onMouseLeave: () => setHover(null),
+            }),
           ),
-        h(Tip, { tip: stripTip }),
+        ),
+        h(Tip, { tip }),
       );
     }
 
-    /**
+/**
      * Timeline — one row per track, bar length is elapsed time.
      *
      * The x axis keeps a fixed pixel distance per second and scrolls
@@ -1787,6 +1670,18 @@ const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec
               { className: 'arena-panel' },
               h('h3', null, t('tokenComposition'), h('span', { className: 'hint' }, t('compHint'))),
               h(TokenComposition, { tracks, t }),
+              h(
+                'div',
+                { className: 'arena-legend' },
+                CATEGORY_ORDER.map((k) =>
+                  h(
+                    'span',
+                    { key: k },
+                    h('i', { style: { background: CATEGORY_COLORS[k] } }),
+                    t('cat_' + k),
+                  ),
+                ),
+              ),
             ),
             h(
               'div',

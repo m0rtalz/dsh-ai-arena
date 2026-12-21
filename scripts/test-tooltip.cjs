@@ -308,24 +308,26 @@ check('niceTimeTick: 64/8=8s -> 10s', niceTimeTick(8) === 10, String(niceTimeTic
   const view = mount(TokenComposition, { tracks, t: tZh });
   attachSvgRef(view);
   const root = view.tree();
-  check('TokenComposition: shows cache hit rate', textOf(root).includes('缓存命中 25.00%'), textOf(root).slice(0, 120));
-  check('TokenComposition: shows total token usage', textOf(root).includes('5.1k'), textOf(root).slice(0, 200));
-  for (const k of ['system', 'tools', 'user', 'inject', 'skill', 'toolCalls', 'thinking', 'answers']) {
-    check(`TokenComposition: category ${k} present`, textOf(root).includes(ZH['cat_' + k]), k);
-  }
-  // Strip hover: px default 8, stripPad 4 -> step index 1 at x = 4 + 8 + 4 = 16
-  const hit = find(view.tree(), (n) => n.type === 'rect' && n.props.onMouseMove);
-  check('TokenComposition: strip has hit area', !!hit);
-  hit.props.onMouseMove({ clientX: 16, clientY: 10 });
+  // No donut: the composition is a per-track stacked bar, like the original.
+  check('TokenComposition: no donut', !walk(root).some((n) => String(n.props?.className || '').includes('arena-donut')));
+  const rects = walk(root).filter((n) => n.type === 'rect' && !n.props.onMouseMove && !n.props.onMouseLeave);
+  check('TokenComposition: stacked bar segments exist', rects.length >= 8, `got ${rects.length}`);
+  const usedColors = new Set(rects.map((n) => n.props.fill));
+  check('TokenComposition: uses category colors', usedColors.has('#818cf8') && usedColors.has('#2dd4bf') && usedColors.has('#a78bfa'), [...usedColors].join(','));
+
+  const hits = walk(root).filter((n) => n.type === 'rect' && n.props.onMouseMove);
+  check('TokenComposition: one hit area per bar', hits.length === 2, `got ${hits.length}`);
+  hits[0].props.onMouseMove({ clientX: 80, clientY: 100 });
   view.rerender();
   const tip = find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip');
-  check('TokenComposition: tooltip appears on strip hover', !!tip);
+  check('TokenComposition: tooltip appears on bar hover', !!tip);
   if (tip) {
     const txt = textOf(tip);
-    check('TokenComposition: tooltip names turn/step', txt.includes('第 11 轮') && txt.includes('第 67 步'), txt);
+    check('TokenComposition: tooltip shows full model name', txt.includes('DeepSeek V4.1 Flash-1214'), txt);
     check('TokenComposition: tooltip lists fine-grained categories', txt.includes('工具调用') && txt.includes('模型思考'), txt);
+    check('TokenComposition: tooltip shows total and cache hit', txt.includes('合计') && txt.includes('缓存命中 25.00%'), txt);
   }
-  hit.props.onMouseLeave();
+  hits[0].props.onMouseLeave();
   view.rerender();
   check('TokenComposition: tooltip hides on leave', !find(view.tree(), (n) => n.type === 'div' && n.props.className === 'arena-tip'));
 }
