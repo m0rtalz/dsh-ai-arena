@@ -22,8 +22,8 @@
     "README.md"
   ],
   "scripts": {
-    "check": "node scripts/check-undefined.cjs index.js src/*.js",
-    "check:client": "node --check client.js"
+    "check": "node scripts/check-undefined.cjs index.js client.js src/execute.js src/service.js src/catalog.js src/preflight.js src/workspace.js src/ledger.js src/pricing.js src/report.js src/routes.js",
+    "test:charts": "node scripts/test-charts.cjs"
   },
   "dsh": {
     "bundle": {

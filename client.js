@@ -93,6 +93,10 @@ window.__ModuleLoader__.load({
         input: '输入',
         cacheRead: '缓存读',
         noPrice: '无价格数据',
+        noPriceAtAll: '所有赛道都没有价格数据',
+        noPriceHint: '在价格表里补充 provider / model 的单价后才会折算',
+        axisStep: 'step',
+        axisElapsed: '已用时间',
         artifacts: '产物',
         diff: 'Diff',
         finalAnswer: '最终回答',
@@ -167,6 +171,10 @@ window.__ModuleLoader__.load({
         input: 'in',
         cacheRead: 'cache read',
         noPrice: 'no price data',
+        noPriceAtAll: 'No priced tracks',
+        noPriceHint: 'Add unit prices for provider / model to enable cost estimates',
+        axisStep: 'step',
+        axisElapsed: 'elapsed',
         artifacts: 'Artifacts',
         diff: 'Diff',
         finalAnswer: 'Final answer',
@@ -362,6 +370,49 @@ window.__ModuleLoader__.load({
       )}${p(d.getSeconds())}`;
     }
 
+    /**
+     * Pick a "nice" axis maximum and step for a set of values.
+     *
+     * Hardcoded maxima were wrong in both directions: a 27-token run sat on a
+     * 3k axis, and a 0.0001 cost sat on an axis labelled in dollars to three
+     * decimals. This walks 1/2/5 x 10^n and returns the smallest step that
+     * covers the data in at most `ticks` intervals, so every chart adapts to
+     * whatever it is actually showing.
+     */
+    function niceScale(maxValue, ticks = 4) {
+      const safe = Number.isFinite(maxValue) && maxValue > 0 ? maxValue : 1;
+      const rough = safe / ticks;
+      const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+      const norm = rough / mag;
+      const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+      const top = Math.ceil(safe / step) * step;
+      return { step, top: top === 0 ? step : top, ticks: Math.round(top / step) };
+    }
+
+    /** Format an axis value compactly, with sub-unit precision when needed. */
+    function fmtAxis(v, unit = '') {
+      if (v === 0) return '0';
+      const abs = Math.abs(v);
+      if (unit === '$') {
+        if (abs >= 1) return `$${v.toFixed(2)}`;
+        if (abs >= 0.01) return `$${v.toFixed(3)}`;
+        return `$${v.toFixed(4)}`;
+      }
+      if (abs >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
+      if (abs >= 1000) return `${(v / 1000).toFixed(abs >= 10000 ? 0 : 1)}k`;
+      if (abs >= 1) return String(Math.round(v));
+      return v.toFixed(2);
+    }
+
+    /** Human-readable elapsed time for an axis tick. */
+    function fmtAxisTime(ms) {
+      const s = Math.round(ms / 1000);
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60);
+      const rest = s % 60;
+      return rest === 0 ? `${m}m` : `${m}m${String(rest).padStart(2, '0')}`;
+    }
+
     async function api(path, options) {
       const res = await fetch(`${API}${path}`, {
         headers: { 'content-type': 'application/json' },
@@ -455,21 +506,26 @@ window.__ModuleLoader__.load({
       const withData = tracks.filter((x) => (x.usage?.output ?? 0) > 0);
       const W = 600;
       const H = 190;
-      const padL = 40;
-      const padB = 44;
+      const padL = 44;
+      const padB = 46;
       const iw = W - padL - 8;
       const ih = H - padB - 8;
-      const maxOut = Math.max(1000, ...withData.map((x) => x.usage.output));
-      const maxV = Math.ceil(maxOut / 3000) * 3000 || 3000;
 
-      const ticks = [0, 1, 2, 3];
+      const maxOut = Math.max(...withData.map((x) => x.usage?.output ?? 0), 0);
+      const scale = niceScale(maxOut, 4);
+      const { step, top } = scale;
+
+      // X axis: the deepest step count across tracks, also snapped to a nice
+      // number so the labels are readable integers.
+      const maxSteps = Math.max(...withData.map((x) => x.usage?.steps ?? 0), 0);
+      const stepAxis = niceScale(maxSteps, 4);
 
       return h(
         'svg',
         { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-        ticks.map((i) => {
-          const y = 8 + ih - (ih * i) / 3;
-          const v = (maxV * i) / 3;
+        Array.from({ length: scale.ticks + 1 }, (_, i) => {
+          const y = 8 + ih - (ih * i) / scale.ticks;
+          const v = step * i;
           return h(
             Fragment,
             { key: `g${i}` },
@@ -492,7 +548,7 @@ window.__ModuleLoader__.load({
                 fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
                 fontFamily: 'Consolas,monospace',
               },
-              v === 0 ? '0' : `${Math.round(v / 1000)}k`,
+              fmtAxis(v),
             ),
           );
         }),
@@ -510,15 +566,33 @@ window.__ModuleLoader__.load({
           y2: 8 + ih,
           stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
+        // X ticks in step units, so the axis always has labels.
+        Array.from({ length: stepAxis.ticks + 1 }, (_, i) => {
+          const x = padL + (iw * i) / stepAxis.ticks;
+          return h(
+            'text',
+            {
+              key: `x${i}`,
+              x,
+              y: 8 + ih + 11,
+              textAnchor: 'middle',
+              fontSize: 9,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+              fontFamily: 'Consolas,monospace',
+            },
+            String(Math.round(stepAxis.step * i)),
+          );
+        }),
         withData.map((x, idx) => {
           // The log gives us no per-step series in this version, so the line is
           // the running total flattened across steps: honest about shape, not
           // pretending to know the curve.
           const steps = Math.max(1, x.usage.steps ?? 1);
+          const spanSteps = Math.max(stepAxis.top, steps);
           const pts = [];
           for (let s = 0; s <= steps; s += 1) {
-            const px = padL + (iw * s) / Math.max(1, steps);
-            const py = 8 + ih - ih * Math.min((x.usage.output * s) / steps / maxV, 1);
+            const px = padL + (iw * s) / spanSteps;
+            const py = 8 + ih - ih * Math.min((x.usage.output * s) / steps / top, 1);
             pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
           }
           const color = hueFor(tracks.indexOf(x));
@@ -544,25 +618,13 @@ window.__ModuleLoader__.load({
         h(
           'text',
           {
-            x: padL,
-            y: H - 8,
+            x: padL + iw / 2,
+            y: H - 6,
+            textAnchor: 'middle',
             fontSize: 9,
             fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-            fontFamily: 'Consolas,monospace',
           },
-          '0',
-        ),
-        h(
-          'text',
-          {
-            x: padL + iw,
-            y: H - 8,
-            textAnchor: 'end',
-            fontSize: 9,
-            fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
-            fontFamily: 'Consolas,monospace',
-          },
-          String(Math.max(...withData.map((x) => x.usage.steps ?? 0), 0)),
+          t('axisStep'),
         ),
       );
     }
@@ -576,7 +638,9 @@ window.__ModuleLoader__.load({
       const iw = W - padL - 10;
       const ih = H - padB - 8;
       const total = (x) => (x.usage?.cacheRead ?? 0) + (x.usage?.input ?? 0) + (x.usage?.output ?? 0);
-      const maxV = Math.max(1000, ...items.map(total));
+      const maxTotal = Math.max(...items.map(total), 0);
+      const scale = niceScale(maxTotal, 3);
+      const { step, top } = scale;
 
       const TYPE = [
         ['var(--dsw-alias-text-tertiary,#6e6e78)', 'cacheRead'],
@@ -590,8 +654,8 @@ window.__ModuleLoader__.load({
       return h(
         'svg',
         { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
-        [0, 1, 2].map((i) => {
-          const y = 8 + ih - (ih * i) / 2;
+        Array.from({ length: scale.ticks + 1 }, (_, i) => {
+          const y = 8 + ih - (ih * i) / scale.ticks;
           return h(
             Fragment,
             { key: `c${i}` },
@@ -614,7 +678,7 @@ window.__ModuleLoader__.load({
                 fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
                 fontFamily: 'Consolas,monospace',
               },
-              i === 0 ? '0' : `${Math.round((maxV * i) / 2 / 1000)}k`,
+              fmtAxis(step * i),
             ),
           );
         }),
@@ -634,7 +698,7 @@ window.__ModuleLoader__.load({
             TYPE.map(([color, key]) => {
               const val = x.usage?.[key] ?? 0;
               if (!val) return null;
-              const hh = (ih * val) / maxV;
+              const hh = (ih * val) / top;
               const y = cur - hh;
               cur = y;
               return h('rect', { key, x: cx, y, width: bw, height: hh, fill: color, rx: 1.5 });
@@ -656,39 +720,76 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function Timeline({ tracks }) {
+    function Timeline({ tracks, t }) {
       const W = 600;
-      const H = 150;
-      const padL = 78;
-      const padB = 22;
-      const iw = W - padL - 10;
+      const H = 168;
+      const padL = 82;
+      const padR = 12;
+      const padB = 30;
+      const iw = W - padL - padR;
       const ih = H - padB - 12;
       const started = tracks.filter((x) => x.startedAt);
-      const t0 = Math.min(...started.map((x) => x.startedAt), Date.now());
-      const t1 = Math.max(...started.map((x) => x.endedAt ?? Date.now()), t0 + 1000);
-      const span = Math.max(1000, t1 - t0);
+      const t0 = started.length ? Math.min(...started.map((x) => x.startedAt)) : Date.now();
+      const t1 = started.length
+        ? Math.max(...started.map((x) => x.endedAt ?? Date.now()), t0 + 1)
+        : t0 + 1000;
+      const span = Math.max(1, t1 - t0);
       const rh = ih / Math.max(1, tracks.length);
+
+      // Four evenly spaced time ticks, labelled with the elapsed time they
+      // mark. Previously the axis had no labels at all, so a bar's length
+      // carried no meaning.
+      const tickCount = 4;
 
       return h(
         'svg',
         { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+        Array.from({ length: tickCount + 1 }, (_, i) => {
+          const x = padL + (iw * i) / tickCount;
+          const elapsed = (span * i) / tickCount;
+          return h(
+            Fragment,
+            { key: `tg${i}` },
+            i > 0 &&
+              h('line', {
+                x1: x,
+                y1: 10,
+                x2: x,
+                y2: 10 + ih,
+                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+                strokeDasharray: '3 4',
+              }),
+            h(
+              'text',
+              {
+                key: `tt${i}`,
+                x,
+                y: 10 + ih + 12,
+                textAnchor: 'middle',
+                fontSize: 9,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                fontFamily: 'Consolas,monospace',
+              },
+              fmtAxisTime(elapsed),
+            ),
+          );
+        }),
         h('line', {
           x1: padL,
-          y1: 6,
+          y1: 10 + ih,
           x2: padL + iw,
-          y2: 6,
-          stroke: 'var(--dsw-alias-accent,#5e98f6)',
-          strokeDasharray: '2 4',
-          opacity: 0.55,
+          y2: 10 + ih,
+          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
         }),
         tracks.map((x, i) => {
-          const y = 12 + rh * i + rh / 2;
+          const y = 10 + rh * i + rh / 2;
           const color = hueFor(i);
           const sx = x.startedAt ? padL + (iw * (x.startedAt - t0)) / span : padL;
           const ex = x.startedAt
             ? padL + (iw * ((x.endedAt ?? Date.now()) - t0)) / span
             : padL;
           const bw = Math.max(3, ex - sx);
+          const wallMs = x.startedAt ? (x.endedAt ?? Date.now()) - x.startedAt : null;
           return h(
             Fragment,
             { key: `tl${x.id}` },
@@ -713,27 +814,116 @@ window.__ModuleLoader__.load({
               fill: color,
               opacity: x.status === 'running' ? 0.55 : 0.9,
             }),
+            // Duration next to the bar: the bar length alone is not readable
+            // when the span is dominated by one long track.
+            wallMs !== null &&
+              h(
+                'text',
+                {
+                  x: Math.min(sx + bw + 6, padL + iw - 2),
+                  y,
+                  textAnchor: sx + bw + 6 > padL + iw - 2 ? 'end' : 'start',
+                  fontSize: 8.5,
+                  fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                  fontFamily: 'Consolas,monospace',
+                },
+                fmtAxisTime(wallMs),
+              ),
           );
         }),
+        h(
+          'text',
+          {
+            x: padL + iw / 2,
+            y: H - 4,
+            textAnchor: 'middle',
+            fontSize: 9,
+            fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+          },
+          t('axisElapsed'),
+        ),
       );
     }
 
     function CostBars({ tracks, t }) {
       const W = 300;
       const H = 150;
-      const padL = 46;
+      const padL = 52;
       const padB = 30;
       const iw = W - padL - 10;
       const ih = H - padB - 22;
       const priced = tracks.filter((x) => x.cost && x.cost.amount !== null);
       const unpriced = tracks.length - priced.length;
-      const maxV = Math.max(0.0001, ...priced.map((x) => Number(x.cost.amount)));
-      const slot = iw / Math.max(1, priced.length);
+
+      // No priced track at all: say so instead of drawing an axis scaled to a
+      // placeholder value.
+      if (priced.length === 0) {
+        return h(
+          'svg',
+          { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+          h(
+            'text',
+            {
+              x: W / 2,
+              y: H / 2 - 6,
+              textAnchor: 'middle',
+              fontSize: 11,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+            },
+            t('noPriceAtAll'),
+          ),
+          h(
+            'text',
+            {
+              x: W / 2,
+              y: H / 2 + 12,
+              textAnchor: 'middle',
+              fontSize: 9,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+            },
+            t('noPriceHint'),
+          ),
+        );
+      }
+
+      const maxV = Math.max(...priced.map((x) => Number(x.cost.amount)));
+      const scale = niceScale(maxV, 3);
+      const { step, top } = scale;
+      const slot = iw / priced.length;
       const bw = Math.min(30, slot * 0.46);
 
       return h(
         'svg',
         { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+        Array.from({ length: scale.ticks + 1 }, (_, i) => {
+          const y = 8 + ih - (ih * i) / scale.ticks;
+          const v = step * i;
+          return h(
+            Fragment,
+            { key: `cg${i}` },
+            i > 0 &&
+              h('line', {
+                x1: padL,
+                y1: y,
+                x2: padL + iw,
+                y2: y,
+                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+                strokeDasharray: '3 4',
+              }),
+            h(
+              'text',
+              {
+                x: padL - 6,
+                y,
+                textAnchor: 'end',
+                fontSize: 8.5,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                fontFamily: 'Consolas,monospace',
+              },
+              fmtAxis(v, '$'),
+            ),
+          );
+        }),
         h('line', {
           x1: padL,
           y1: 8 + ih,
@@ -743,7 +933,7 @@ window.__ModuleLoader__.load({
         }),
         priced.map((x, i) => {
           const cx = padL + slot * (i + 0.5) - bw / 2;
-          const hh = (ih * Number(x.cost.amount)) / maxV;
+          const hh = (ih * Number(x.cost.amount)) / top;
           return h(
             Fragment,
             { key: `cb${x.id}` },
@@ -766,7 +956,7 @@ window.__ModuleLoader__.load({
                 fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
                 fontFamily: 'Consolas,monospace',
               },
-              Number(x.cost.amount).toFixed(4),
+              fmtAxis(Number(x.cost.amount), '$'),
             ),
             h(
               'text',
@@ -1011,7 +1201,7 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'arena-panel' },
               h('h3', null, t('timeline'), h('span', { className: 'hint' }, t('allStart'))),
-              h(Timeline, { tracks }),
+              h(Timeline, { tracks, t }),
             ),
             h(
               'div',
