@@ -38,10 +38,13 @@ export function apply(ctx, config) {
 
   const service = arenaService(ctx, options);
 
-  ctx.effect(() => registerArenaRoutes(ctx, service), 'arena routes');
-
-  // Optional: live deltas for the charts. Absent services degrade to polling.
-  ctx.inject(['webServer'], () => {
+  // `webServer` is reached through a nested inject fiber, never a one-shot
+  // `ctx.get`: plugins load before the browser half has provided it, so a
+  // single read at apply time answers `undefined` and the routes would never
+  // be registered. The callback pends until the service exists and re-runs if
+  // it is replaced.
+  ctx.inject(['webServer'], (scoped) => {
+    scoped.effect(() => registerArenaRoutes(scoped, service), 'arena routes');
     service.markRouteCapable(true);
   });
 

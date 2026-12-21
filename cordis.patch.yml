@@ -31,5 +31,8 @@
             name: '@deepseek-ai/dsh-tool-fs'
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              # 必填项，没有默认值：超上限时的排序契约需要部署方显式选择
+              sampleOverCapGlobResults: false
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'

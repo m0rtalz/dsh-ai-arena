@@ -769,7 +769,7 @@ window.__ModuleLoader__.load({
               fontSize: 8.5,
               fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
             },
-            `${unpriced} ${t.noPrice}`,
+            `${unpriced} ${t('noPrice')}`,
           ),
       );
     }
@@ -803,19 +803,19 @@ window.__ModuleLoader__.load({
                 background: `color-mix(in srgb, ${toneColor(t, tone)} 16%, transparent)`,
               },
             },
-            t[track.status] ?? track.status,
+            t(track.status) ?? track.status,
           ),
         ),
         h(
           'div',
           { className: 'arena-meta' },
-          `${track.providerName ?? track.provider} · ${t.effortPrefix}${track.effortName ?? '—'}`,
+          `${track.providerName ?? track.provider} · ${t('effortPrefix')}${track.effortName ?? '—'}`,
         ),
         h(
           'div',
           { className: 'arena-nums' },
           h('span', { className: 'big' }, live ? fmtK(u.output) : '—'),
-          h('span', { className: 'u' }, live ? `${t.output} · ${fmtK(u.input)} ${t.input}` : track.diagnostic ?? ''),
+          h('span', { className: 'u' }, live ? `${t('output')} · ${fmtK(u.input)} ${t('input')}` : track.diagnostic ?? ''),
         ),
         h(
           'div',
@@ -864,12 +864,12 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { className: 'arena-sum' },
-        h('div', { className: 'arena-lab' }, t.total),
+        h('div', { className: 'arena-lab' }, t('total')),
         h(
           'div',
           { className: 'arena-kpi' },
           h('div', { className: 'v' }, fmtK(totalTokens)),
-          h('div', { className: 'l' }, t.totalTokens),
+          h('div', { className: 'l' }, t('totalTokens')),
         ),
         h(
           'div',
@@ -878,26 +878,26 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'l' },
-            t.totalCost,
-            unpriced > 0 ? h('small', null, ` · ${unpriced} ${t.noPrice}`) : null,
+            t('totalCost'),
+            unpriced > 0 ? h('small', null, ` · ${unpriced} ${t('noPrice')}`) : null,
           ),
         ),
-        h('div', { className: 'arena-kpi' }, h('div', { className: 'v' }, fmtMs(t1 - t0)), h('div', { className: 'l' }, t.wall)),
+        h('div', { className: 'arena-kpi' }, h('div', { className: 'v' }, fmtMs(t1 - t0)), h('div', { className: 'l' }, t('wall'))),
         h('div', { className: 'arena-sep' }),
-        h('div', { className: 'arena-lab' }, t.status),
+        h('div', { className: 'arena-lab' }, t('status')),
         ['completed', 'running', 'failed', 'timeout', 'skipped'].map((k) =>
           counts[k]
             ? h(
                 'div',
                 { className: 'arena-srow', key: k },
                 h('span', { className: 'arena-dot', style: { background: toneColor(t, STATUS_TONE[k]) } }),
-                h('span', null, t[k] ?? k),
+                h('span', null, t(k) ?? k),
                 h('span', { className: 'n' }, counts[k]),
               )
             : null,
         ),
         h('div', { className: 'arena-sep' }),
-        h('div', { className: 'arena-lab' }, t.taskPackage),
+        h('div', { className: 'arena-lab' }, t('taskPackage')),
         h(
           'div',
           { className: 'arena-box' },
@@ -917,17 +917,17 @@ window.__ModuleLoader__.load({
             'div',
             { style: { marginTop: 8, display: 'flex', gap: 5, alignItems: 'center', color: 'var(--dsw-alias-success,#4abf85)' } },
             h(CheckGlyph, { color: 'currentColor' }),
-            h('span', null, `${tracks.length} ${t.attach_perfect}`),
+            h('span', null, `${tracks.length} ${t('attach_perfect')}`),
           ),
         ),
         h('div', { className: 'arena-sep' }),
-        h('div', { className: 'arena-lab' }, t.env),
+        h('div', { className: 'arena-lab' }, t('env')),
         h(
           'div',
           { style: { fontSize: 11.5, lineHeight: 1.85, color: 'var(--dsw-alias-text-tertiary,#6e6e78)' } },
-          h('div', null, `${t.preset} `, h('code', null, run.agentPreset ?? 'arena-runner')),
-          h('div', null, t.toolsNoDelegate),
-          h('div', null, run.limits?.perTrackTimeoutMs ? `${(run.limits.perTrackTimeoutMs / 1000).toFixed(0)}s` : t.noLimit),
+          h('div', null, `${t('preset')} `, h('code', null, run.agentPreset ?? 'arena-runner')),
+          h('div', null, t('toolsNoDelegate')),
+          h('div', null, run.limits?.perTrackTimeoutMs ? `${(run.limits.perTrackTimeoutMs / 1000).toFixed(0)}s` : t('noLimit')),
         ),
       );
     }
@@ -952,13 +952,13 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'arena-panel' },
-              h('h3', null, t.cumulativeOutput, h('span', { className: 'hint' }, 'x = step')),
+              h('h3', null, t('cumulativeOutput'), h('span', { className: 'hint' }, 'x = step')),
               h(TokenTrend, { tracks, t }),
             ),
             h(
               'div',
               { className: 'arena-panel' },
-              h('h3', null, t.tokenComposition),
+              h('h3', null, t('tokenComposition')),
               h(TokenComposition, { tracks }),
               h(
                 'div',
@@ -968,7 +968,7 @@ window.__ModuleLoader__.load({
                     'span',
                     { key: k },
                     h('i', { style: { background: ['var(--dsw-alias-text-tertiary,#6e6e78)', '#5ec4ce', '#5e98f6'][i] } }),
-                    t[k],
+                    t(k),
                   ),
                 ),
               ),
@@ -976,13 +976,13 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'arena-panel' },
-              h('h3', null, t.timeline, h('span', { className: 'hint' }, t.allStart)),
+              h('h3', null, t('timeline'), h('span', { className: 'hint' }, t('allStart'))),
               h(Timeline, { tracks }),
             ),
             h(
               'div',
               { className: 'arena-panel' },
-              h('h3', null, t.costEstimate, h('span', { className: 'hint' }, t.noPrice)),
+              h('h3', null, t('costEstimate'), h('span', { className: 'hint' }, t('noPrice'))),
               h(CostBars, { tracks, t }),
             ),
           ),
@@ -1074,15 +1074,15 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'arena-modal' },
-          h('h2', null, t.newRun),
-          h('div', { className: 'hint' }, t.subtitle),
+          h('h2', null, t('newRun')),
+          h('div', { className: 'hint' }, t('subtitle')),
           h(
             'div',
             { className: 'arena-form' },
             h(
               'div',
               { className: 'arena-field' },
-              h('label', null, t.promptLabel, h('span', { className: 'h' }, t.promptHint)),
+              h('label', null, t('promptLabel'), h('span', { className: 'h' }, t('promptHint'))),
               h('textarea', {
                 className: 'arena-ta',
                 value: prompt,
@@ -1093,7 +1093,7 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'arena-field' },
-              h('label', null, t.filesLabel, h('span', { className: 'h' }, t.filesHint)),
+              h('label', null, t('filesLabel'), h('span', { className: 'h' }, t('filesHint'))),
               h(
                 'div',
                 { className: 'arena-box' },
@@ -1101,7 +1101,7 @@ window.__ModuleLoader__.load({
                   ? h(
                       'div',
                       { style: { color: 'var(--dsw-alias-text-tertiary,#6e6e78)', padding: '6px 0' } },
-                      t.filesHint,
+                      t('filesHint'),
                     )
                   : files.map((f) => h('div', { className: 'arena-filerow', key: f.rel }, f.rel)),
                 h('input', {
@@ -1120,7 +1120,7 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'arena-hint' },
-                  `${t.filesCount} ${files.length} ${t.filesCountTail}`,
+                  `${t('filesCount')} ${files.length} ${t('filesCountTail')}`,
                 ),
               ),
             ),
@@ -1130,33 +1130,33 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'arena-field' },
-                h('label', null, t.baseDir),
+                h('label', null, t('baseDir')),
                 h('input', {
                   className: 'arena-input',
                   value: baseDir,
                   placeholder: 'D:\\arena-runs',
                   onChange: (e) => setBaseDir(e.target.value),
                 }),
-                h('div', { className: 'arena-hint' }, `${t.willCreate} arena-run-${newRunIdPreview()}/`),
+                h('div', { className: 'arena-hint' }, `${t('willCreate')} arena-run-${newRunIdPreview()}/`),
               ),
               h(
                 'div',
                 { className: 'arena-field' },
-                h('label', null, t.limitLabel),
+                h('label', null, t('limitLabel')),
                 h('input', {
                   className: 'arena-input',
                   value: limit,
-                  placeholder: t.noLimit,
+                  placeholder: t('noLimit'),
                   inputMode: 'numeric',
                   onChange: (e) => setLimit(e.target.value),
                 }),
-                h('div', { className: 'arena-hint' }, t.minutes),
+                h('div', { className: 'arena-hint' }, t('minutes')),
               ),
             ),
             h(
               'div',
               { className: 'arena-field' },
-              h('label', null, t.tracks, h('span', { className: 'h' }, t.tracksHint)),
+              h('label', null, t('tracks'), h('span', { className: 'h' }, t('tracksHint'))),
               rows.map(({ group, model }) => {
                 const on = isPicked(group.id, model.id);
                 const chosen = picked.find((p) => p.provider === group.id && p.model === model.id);
@@ -1180,9 +1180,9 @@ window.__ModuleLoader__.load({
                           disabled: !on,
                           onChange: (e) => setEffort(group.id, model.id, e.target.value || null),
                         },
-                        efforts.map((e) => h('option', { key: e.id, value: e.id }, `${t.effortPrefix}${e.name}`)),
+                        efforts.map((e) => h('option', { key: e.id, value: e.id }, `${t('effortPrefix')}${e.name}`)),
                       )
-                    : h('span', { className: 'arena-chip', style: { opacity: 0.7 } }, t.noEfforts),
+                    : h('span', { className: 'arena-chip', style: { opacity: 0.7 } }, t('noEfforts')),
                 );
               }),
               (catalog?.failures ?? []).map((f) =>
@@ -1198,9 +1198,9 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'arena-modal-foot' },
-            h('span', { className: 'info' }, `${t.selected} ${picked.length} ${t.selectedTail}`),
+            h('span', { className: 'info' }, `${t('selected')} ${picked.length} ${t('selectedTail')}`),
             h('div', { className: 'arena-spacer' }),
-            h('button', { className: 'arena-btn', onClick: onClose }, t.cancel),
+            h('button', { className: 'arena-btn', onClick: onClose }, t('cancel')),
             h(
               'button',
               {
@@ -1208,7 +1208,7 @@ window.__ModuleLoader__.load({
                 disabled: busy || picked.length === 0 || !prompt.trim(),
                 onClick: submit,
               },
-              t.startAll,
+              t('startAll'),
             ),
           ),
         ),
@@ -1287,7 +1287,7 @@ window.__ModuleLoader__.load({
       const run = detail?.run ?? runs.find((r) => r.id === selected) ?? null;
 
       if (phase === 'loading') {
-        return h('div', { className: 'arena-root' }, h('div', { className: 'arena-empty' }, t.loading));
+        return h('div', { className: 'arena-root' }, h('div', { className: 'arena-empty' }, t('loading')));
       }
 
       if (phase === 'error') {
@@ -1297,8 +1297,8 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { className: 'arena-empty' },
-            h('div', null, h('div', { className: 'arena-err' }, t.loadFailed), h('div', { className: 'arena-hint' }, error)),
-            h('button', { className: 'arena-btn', onClick: load, style: { marginTop: 12 } }, t.retry),
+            h('div', null, h('div', { className: 'arena-err' }, t('loadFailed')), h('div', { className: 'arena-hint' }, error)),
+            h('button', { className: 'arena-btn', onClick: load, style: { marginTop: 12 } }, t('retry')),
           ),
         );
       }
@@ -1310,8 +1310,8 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { className: 'arena-hdr' },
-          h('h1', null, t.title),
-          h('span', { className: 'sub' }, t.subtitle),
+          h('h1', null, t('title')),
+          h('span', { className: 'sub' }, t('subtitle')),
           h('div', { className: 'arena-spacer' }),
           runs.length > 1 &&
             h(
@@ -1332,18 +1332,18 @@ window.__ModuleLoader__.load({
                 download: `arena-${run.id}.md`,
               },
               h(DownloadGlyph, null),
-              t.exportReport,
+              t('exportReport'),
             ),
           h(
             'button',
             { className: 'arena-btn primary', onClick: () => setDialog(true) },
             h(PlusGlyph, null),
-            t.newRun,
+            t('newRun'),
           ),
         ),
         run
           ? h(ResultView, { run, t })
-          : h('div', { className: 'arena-empty' }, t.noRuns),
+          : h('div', { className: 'arena-empty' }, t('noRuns')),
         dialog &&
           h(NewRunDialog, {
             catalog,

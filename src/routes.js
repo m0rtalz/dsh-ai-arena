@@ -16,9 +16,10 @@ import { buildReportMarkdown, buildSummaryCsv } from './report.js';
 const PREFIX = '/api/dsh-ai-arena';
 
 export function registerArenaRoutes(ctx, service) {
-  const webServer = ctx.get?.('webServer');
+  // The caller runs this inside a fiber that already pends on `webServer`.
+  const webServer = ctx.webServer ?? ctx.get?.('webServer');
   if (!webServer?.register) {
-    service.log('warn', 'webServer unavailable; browser half will have no data');
+    service.log('warn', 'webServer has no register(); arena routes not mounted');
     return () => {};
   }
 
