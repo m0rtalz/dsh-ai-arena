@@ -1,0 +1,35 @@
+# dsh-ai-arena bundle patch
+#
+# Host 半身：catalog / preflight / workspace / runner / routes
+# Client 半身由 package.json 的 dsh.client 声明，绑定在下面 name 为裸包名的那一行上。
+
+- insert:
+    - id: ai-arena
+      name: 'dsh-ai-arena'
+      inject: [modelController, llm, agents, tools]
+      config:
+        # 价格表缺失时不折算，只展示 token
+        pricingEnabled: true
+        # 限时：留空即不限时；填毫秒数则从该赛道启动时刻起算
+
+    # 竞技专用 preset：固定工具集，结构上无委派能力
+    - id: preset-arena-runner
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: arena-runner
+        name: AI Arena Runner
+        description: 竞技场统一赛道环境：固定工具集，无委派能力。
+        order: 90
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                你是一个执行任务的工程 agent。全部产出写入工作目录内的 workspace。
+                当前环境未提供委派或编排能力，请独立完成。
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'

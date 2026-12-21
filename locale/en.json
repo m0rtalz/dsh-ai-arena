@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "AI Arena",
+    "description": "Run several models on the same task, in the same preset and the same toolset, and inspect each track's reasoning, output, and token/cost spend.",
+    "detail": "docs/DETAIL.md"
+  }
+}

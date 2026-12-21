@@ -1,0 +1,1395 @@
+// dsh-ai-arena — browser half.
+//
+// Contributes two things to the web shell:
+//   1. a sidebar panel entry (`sidebar.panellist`, id `ai-arena`);
+//   2. the full-screen arena page (`main`, key `ai-arena`) it opens.
+//
+// Data comes from the plugin's own same-origin `/api/dsh-ai-arena/*` routes,
+// because the host process serves them on every kernel line this plugin
+// targets. Colours come from `--dsw-alias-*` tokens so the page survives a
+// scheme switch.
+//
+// Generated as a plain ModuleLoader bundle: the only runtime dependency is the
+// `react` the shell already provides.
+
+window.__ModuleLoader__.load({
+  id: 'dsh-ai-arena',
+  factory(require) {
+    const module = { exports: {} };
+    const exports = module.exports;
+    const React = require('react');
+    const { createElement: h, useState, useEffect, useMemo, useRef, useCallback } = React;
+    const { Fragment } = React;
+
+    const NS = 'arena';
+    const API = '/api/dsh-ai-arena';
+
+    // ───────────────────────────────────────────── i18n
+    const DICT = {
+      zh: {
+        nav: 'AI Arena',
+        title: 'AI Arena',
+        subtitle: '同一 preset · 同一工具集 · 只换模型',
+        newRun: '新建 Run',
+        exportReport: '导出报告',
+        total: '合计',
+        totalTokens: '总 token',
+        totalCost: '估算成本',
+        wall: '墙钟',
+        status: '状态',
+        completed: '已完成',
+        running: '运行中',
+        failed: '失败',
+        pending: '待运行',
+        timeout: '超时',
+        cancelled: '已取消',
+        skipped: '已跳过',
+        taskPackage: '任务包',
+        env: '环境',
+        preset: 'preset',
+        toolsNoDelegate: '工具 6 项 · 无委派',
+        noLimit: '限时 不限',
+        sessionsInWorkspace: (n) => `${n} 个会话已归入 workspace`,
+        cumulativeOutput: '累计输出 token',
+        tokenComposition: 'token 构成',
+        timeline: '时间线',
+        costEstimate: '估算成本',
+        allStart: '同时出发',
+        startAll: '开始对比',
+        cancel: '取消',
+        promptLabel: '任务提示词',
+        promptHint: '文本与文件都会按赛道各复制一份',
+        filesLabel: '附带文件',
+        filesHint: '拖入 / 选择文件 / 选择整个目录',
+        filesCount: (n, size) => `共 ${n} 个文件 · ${size} · 提交后复制到每条赛道的 task/files/`,
+        baseDir: '基准目录',
+        willCreate: (id) => `将在其下创建 arena-run-${id}/`,
+        choose: '选择',
+        limitLabel: '限时（留空不限）',
+        minutes: '分钟',
+        tracks: '赛道',
+        tracksHint: 'provider · model · 思考强度，选项来自 DSH 已接入的模型目录',
+        noEfforts: '无思考档位',
+        effortPrefix: '思考 ',
+        selected: (n) => `已选 ${n} 条赛道 · ${n} 条同时出发`,
+        noRuns: '还没有 Run。点「新建 Run」开始第一次对比。',
+        loading: '加载中…',
+        loadFailed: '无法连接插件后端',
+        retry: '重试',
+        output: '输出',
+        input: '输入',
+        cacheRead: '缓存读',
+        noPrice: '无价格数据',
+        artifacts: '产物',
+        diff: 'Diff',
+        finalAnswer: '最终回答',
+        events: '事件流',
+        current: '当前',
+        waiting: '等待并发空位',
+        modelGone: '模型已不可用',
+        providerFailed: '列表失败',
+        attach_perfect: '副本 digest 一致',
+        provider: 'provider',
+        model: 'model',
+      },
+      en: {
+        nav: 'AI Arena',
+        title: 'AI Arena',
+        subtitle: 'Same preset · same toolset · only the model changes',
+        newRun: 'New run',
+        exportReport: 'Export report',
+        total: 'Total',
+        totalTokens: 'Tokens',
+        totalCost: 'Est. cost',
+        wall: 'Wall clock',
+        status: 'Status',
+        completed: 'Completed',
+        running: 'Running',
+        failed: 'Failed',
+        pending: 'Pending',
+        timeout: 'Timed out',
+        cancelled: 'Cancelled',
+        skipped: 'Skipped',
+        taskPackage: 'Task package',
+        env: 'Environment',
+        preset: 'preset',
+        toolsNoDelegate: '6 tools · no delegation',
+        noLimit: 'No time limit',
+        sessionsInWorkspace: (n) => `${n} sessions grouped in a workspace`,
+        cumulativeOutput: 'Cumulative output tokens',
+        tokenComposition: 'Token composition',
+        timeline: 'Timeline',
+        costEstimate: 'Estimated cost',
+        allStart: 'All start together',
+        startAll: 'Start comparison',
+        cancel: 'Cancel',
+        promptLabel: 'Task prompt',
+        promptHint: 'Text and files are copied per track',
+        filesLabel: 'Attachments',
+        filesHint: 'Drop / choose files / choose a folder',
+        filesCount: (n, size) => `${n} files · ${size} · copied into each track`,
+        baseDir: 'Base directory',
+        willCreate: (id) => `Creates arena-run-${id}/ inside it`,
+        choose: 'Choose',
+        limitLabel: 'Time limit (blank = none)',
+        minutes: 'min',
+        tracks: 'Tracks',
+        tracksHint: 'provider · model · reasoning effort, read from the DSH model catalog',
+        noEfforts: 'no efforts',
+        effortPrefix: 'Effort ',
+        selected: (n) => `${n} tracks · ${n} start together`,
+        noRuns: 'No runs yet. Use "New run" to start the first comparison.',
+        loading: 'Loading…',
+        loadFailed: 'Cannot reach the plugin backend',
+        retry: 'Retry',
+        output: 'out',
+        input: 'in',
+        cacheRead: 'cache read',
+        noPrice: 'no price data',
+        artifacts: 'Artifacts',
+        diff: 'Diff',
+        finalAnswer: 'Final answer',
+        events: 'Events',
+        current: 'Showing',
+        waiting: 'Waiting for a slot',
+        modelGone: 'Model unavailable',
+        providerFailed: 'listing failed',
+        attach_perfect: 'copies match',
+        provider: 'provider',
+        model: 'model',
+      },
+    };
+
+    // ───────────────────────────────────────────── theme
+    const CSS = `
+      .arena-root{display:flex;flex-direction:column;height:100%;min-height:0;
+        background:var(--dsw-alias-bg-base,#18181b);color:var(--dsw-alias-text-primary,#ededf0);
+        font:13px/1.5 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+      .arena-hdr{display:flex;align-items:center;gap:12px;height:52px;flex:0 0 52px;
+        padding:0 18px;border-bottom:1px solid var(--dsw-alias-border-subtle,#2d2d33)}
+      .arena-hdr h1{font-size:14.5px;font-weight:600;margin:0}
+      .arena-hdr .sub{color:var(--dsw-alias-text-tertiary,#6e6e78);font-size:12px}
+      .arena-spacer{flex:1}
+      .arena-btn{height:30px;padding:0 12px;border-radius:7px;font-size:12.5px;font-weight:500;
+        border:1px solid var(--dsw-alias-border-default,#3a3a41);
+        background:var(--dsw-alias-bg-raised,#202024);color:inherit;
+        display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+      .arena-btn:hover{background:var(--dsw-alias-bg-overlay,#27272c)}
+      .arena-btn.primary{background:var(--dsw-alias-accent,#5e98f6);border-color:transparent;color:#fff}
+      .arena-btn.primary:hover{filter:brightness(1.08)}
+      .arena-btn:disabled{opacity:.5;cursor:default}
+      .arena-body{flex:1;display:flex;min-height:0}
+      .arena-sum{width:214px;flex:0 0 214px;padding:16px 15px;overflow:auto;
+        border-right:1px solid var(--dsw-alias-border-subtle,#2d2d33)}
+      .arena-lab{font-size:10.5px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;
+        color:var(--dsw-alias-text-tertiary,#6e6e78);margin:0 0 10px}
+      .arena-kpi{margin-bottom:12px}
+      .arena-kpi .v{font-size:19.5px;font-weight:600;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
+      .arena-kpi .l{font-size:11.5px;color:var(--dsw-alias-text-secondary,#a1a1aa)}
+      .arena-kpi .l small{color:var(--dsw-alias-text-tertiary,#6e6e78)}
+      .arena-sep{height:1px;background:var(--dsw-alias-border-subtle,#2d2d33);margin:14px 0}
+      .arena-srow{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:12.5px;
+        color:var(--dsw-alias-text-secondary,#a1a1aa)}
+      .arena-srow .n{margin-left:auto;font-variant-numeric:tabular-nums}
+      .arena-dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+      .arena-box{background:var(--dsw-alias-bg-raised,#202024);border:1px solid var(--dsw-alias-border-subtle,#2d2d33);
+        border-radius:9px;padding:11px;font-size:11.5px}
+      .arena-filerow{display:flex;align-items:center;gap:6px;padding:2px 0;
+        color:var(--dsw-alias-text-tertiary,#6e6e78);font-family:Consolas,monospace}
+      .arena-filerow .sz{margin-left:auto}
+      .arena-main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+      .arena-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(258px,1fr));
+        gap:10px;padding:16px 18px 0}
+      .arena-card{background:var(--dsw-alias-bg-raised,#202024);
+        border:1px solid var(--dsw-alias-border-subtle,#2d2d33);border-radius:11px;
+        padding:12px 13px 12px 16px;position:relative;overflow:hidden}
+      .arena-card.live{border-color:var(--dsw-alias-accent,#5e98f6)}
+      .arena-card .strip{position:absolute;left:0;top:0;bottom:0;width:3.5px}
+      .arena-card .top{display:flex;align-items:flex-start;gap:8px}
+      .arena-card .mn{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;
+        text-overflow:ellipsis;flex:1;min-width:0}
+      .arena-badge{font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;white-space:nowrap;flex:0 0 auto}
+      .arena-meta{font-size:11px;color:var(--dsw-alias-text-tertiary,#6e6e78);margin:3px 0 10px;
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .arena-nums{display:flex;align-items:baseline;gap:6px;margin-bottom:9px}
+      .arena-nums .big{font-size:17.5px;font-weight:600;letter-spacing:-.3px;
+        font-variant-numeric:tabular-nums}
+      .arena-nums .u{font-size:11px;color:var(--dsw-alias-text-tertiary,#6e6e78)}
+      .arena-bar{height:3px;border-radius:2px;display:flex;overflow:hidden;margin-bottom:9px;
+        background:var(--dsw-alias-bg-overlay,#27272c)}
+      .arena-bar i{display:block;height:100%}
+      .arena-mini{display:flex;gap:14px;font-size:11px;color:var(--dsw-alias-text-tertiary,#6e6e78);
+        font-variant-numeric:tabular-nums;flex-wrap:wrap}
+      .arena-mini b{font-weight:500;color:var(--dsw-alias-text-secondary,#a1a1aa)}
+      .arena-charts{flex:1;min-height:0;display:grid;gap:10px;padding:14px 18px;overflow:auto;
+        grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+      .arena-panel{background:var(--dsw-alias-bg-raised,#202024);
+        border:1px solid var(--dsw-alias-border-subtle,#2d2d33);border-radius:11px;
+        padding:11px 13px;display:flex;flex-direction:column;min-height:190px}
+      .arena-panel h3{font-size:11.5px;font-weight:600;margin:0 0 8px;
+        color:var(--dsw-alias-text-secondary,#a1a1aa);display:flex;gap:8px;align-items:baseline}
+      .arena-panel h3 .hint{font-weight:400;font-size:10.5px;
+        color:var(--dsw-alias-text-tertiary,#6e6e78);margin-left:auto}
+      .arena-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:10.5px;margin-top:6px;
+        color:var(--dsw-alias-text-tertiary,#6e6e78)}
+      .arena-legend span{display:inline-flex;align-items:center;gap:4px}
+      .arena-legend i{width:7px;height:7px;border-radius:2px;display:block}
+      .arena-empty{display:flex;align-items:center;justify-content:center;flex:1;
+        color:var(--dsw-alias-text-tertiary,#6e6e78);font-size:13px;padding:40px;text-align:center}
+      .arena-err{color:var(--dsw-alias-danger,#da6c6c)}
+      .arena-ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;
+        align-items:center;justify-content:center;z-index:60;padding:24px}
+      .arena-modal{background:var(--dsw-alias-bg-base,#18181b);border-radius:14px;
+        border:1px solid var(--dsw-alias-border-default,#3a3a41);width:720px;max-width:100%;
+        max-height:100%;display:flex;flex-direction:column;overflow:hidden}
+      .arena-modal h2{font-size:15px;font-weight:600;margin:0;padding:20px 20px 0}
+      .arena-modal .hint{font-size:11.5px;color:var(--dsw-alias-text-tertiary,#6e6e78);
+        padding:4px 20px 14px;border-bottom:1px solid var(--dsw-alias-border-subtle,#2d2d33)}
+      .arena-form{padding:16px 20px;overflow:auto;flex:1;min-height:0}
+      .arena-field{margin-bottom:16px}
+      .arena-field > label{display:block;font-size:11.5px;font-weight:600;margin-bottom:7px;
+        color:var(--dsw-alias-text-secondary,#a1a1aa)}
+      .arena-field > label .h{font-weight:400;color:var(--dsw-alias-text-tertiary,#6e6e78);margin-left:8px}
+      .arena-input,.arena-ta{width:100%;box-sizing:border-box;border-radius:9px;padding:10px 12px;
+        background:var(--dsw-alias-bg-raised,#202024);color:inherit;font:inherit;
+        border:1px solid var(--dsw-alias-border-default,#3a3a41);outline:none;resize:vertical}
+      .arena-ta{min-height:90px;line-height:1.55}
+      .arena-input:focus,.arena-ta:focus{border-color:var(--dsw-alias-accent,#5e98f6)}
+      .arena-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+      .arena-hint{font-size:10.5px;color:var(--dsw-alias-text-tertiary,#6e6e78);margin-top:5px}
+      .arena-track{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;
+        background:var(--dsw-alias-bg-raised,#202024);
+        border:1px solid var(--dsw-alias-border-subtle,#2d2d33);margin-bottom:6px}
+      .arena-track.off{background:transparent;opacity:.78}
+      .arena-track input[type=checkbox]{width:15px;height:15px;accent-color:var(--dsw-alias-accent,#5e98f6);
+        margin:0;flex:0 0 auto;cursor:pointer}
+      .arena-chip{font-size:11px;padding:2px 8px;border-radius:5px;white-space:nowrap;
+        background:var(--dsw-alias-bg-overlay,#27272c);color:var(--dsw-alias-text-secondary,#a1a1aa)}
+      .arena-tname{font-size:12px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;
+        text-overflow:ellipsis}
+      .arena-sel{font-size:11px;padding:4px 8px;border-radius:6px;background:var(--dsw-alias-bg-overlay,#27272c);
+        border:1px solid var(--dsw-alias-border-default,#3a3a41);color:inherit;outline:none;cursor:pointer}
+      .arena-modal-foot{display:flex;align-items:center;gap:10px;padding:12px 20px;
+        border-top:1px solid var(--dsw-alias-border-subtle,#2d2d33)}
+      .arena-modal-foot .info{font-size:11.5px;color:var(--dsw-alias-text-tertiary,#6e6e78)}
+      .arena-toggle{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:7px;
+        cursor:pointer;font-size:12px;color:var(--dsw-alias-text-secondary,#a1a1aa)}
+      .arena-toggle:hover{background:var(--dsw-alias-bg-overlay,#27272c)}
+      .arena-toggle.on{color:var(--dsw-alias-text-primary,#ededf0);
+        background:var(--dsw-alias-bg-overlay,#27272c)}
+    `;
+
+    // ───────────────────────────────────────────── helpers
+    const STATUS_TONE = {
+      completed: 'ok',
+      running: 'accent',
+      failed: 'err',
+      timeout: 'warn',
+      cancelled: 'warn',
+      skipped: 'muted',
+      pending: 'muted',
+    };
+
+    function toneColor(t, tone) {
+      const map = {
+        ok: 'var(--dsw-alias-success,#4abf85)',
+        accent: 'var(--dsw-alias-accent,#5e98f6)',
+        err: 'var(--dsw-alias-danger,#da6c6c)',
+        warn: 'var(--dsw-alias-warning,#dea54a)',
+        muted: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+      };
+      if (!tone) return map.muted;
+      void t;
+      return map[tone] ?? map.muted;
+    }
+
+    function fmtK(n) {
+      if (n === null || n === undefined) return '—';
+      return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n));
+    }
+
+    function fmtCost(c) {
+      if (!c || c.amount === null || c.amount === undefined) return '—';
+      return `$${Number(c.amount).toFixed(4)}`;
+    }
+
+    function fmtMs(ms) {
+      if (!ms || ms < 0) return '—';
+      const s = Math.round(ms / 1000);
+      const m = Math.floor(s / 60);
+      return m > 0 ? `${m}m${String(s % 60).padStart(2, '0')}s` : `${s}s`;
+    }
+
+    function fmtBytes(n) {
+      if (!n) return '0 B';
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    function newRunIdPreview() {
+      const d = new Date();
+      const p = (x) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(
+        d.getMinutes(),
+      )}${p(d.getSeconds())}`;
+    }
+
+    async function api(path, options) {
+      const res = await fetch(`${API}${path}`, {
+        headers: { 'content-type': 'application/json' },
+        ...options,
+      });
+      if (!res.ok) {
+        let detail = null;
+        try {
+          detail = await res.json();
+        } catch {
+          /* non-json error body */
+        }
+        const err = new Error(detail?.error ?? `HTTP ${res.status}`);
+        err.details = detail?.details;
+        throw err;
+      }
+      return res.json();
+    }
+
+    // ───────────────────────────────────────────── icons
+    function ArenaGlyph({ size = 19, color = 'currentColor' }) {
+      return h(
+        'svg',
+        {
+          width: size,
+          height: size,
+          viewBox: '0 0 20 20',
+          fill: 'none',
+          stroke: color,
+          strokeWidth: 1.6,
+          'aria-hidden': 'true',
+        },
+        h('path', { d: 'M4.2 13.2a6.6 6.6 0 0111.6 0', strokeLinecap: 'round' }),
+        h('path', { d: 'M15.8 6.8a6.6 6.6 0 01-11.6 0', strokeLinecap: 'round' }),
+        h('circle', { cx: 10, cy: 10, r: 1.7, fill: color, stroke: 'none' }),
+      );
+    }
+
+    function PlusGlyph({ size = 11, color = 'currentColor' }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 14 14', fill: 'none', stroke: color, strokeWidth: 1.9 },
+        h('path', { d: 'M7 3v8M3 7h8', strokeLinecap: 'round' }),
+      );
+    }
+
+    function DownloadGlyph({ size = 13, color = 'currentColor' }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 14 14', fill: 'none', stroke: color, strokeWidth: 1.6 },
+        h('path', {
+          d: 'M7 2v6M4.5 6L7 8.5L9.5 6M2.5 11h9',
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      );
+    }
+
+    function FileGlyph({ size = 11, color = 'currentColor' }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 12 12', fill: 'none', stroke: color, strokeWidth: 1.3 },
+        h('path', { d: 'M2.5 1.8h4L9 4.3v6H2.5z' }),
+      );
+    }
+
+    function CheckGlyph({ size = 11, color = 'currentColor' }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 12 12', fill: 'none', stroke: color, strokeWidth: 1.7 },
+        h('path', { d: 'M2 6l2.4 2.4L10 3', strokeLinecap: 'round', strokeLinejoin: 'round' }),
+      );
+    }
+
+    function CloseGlyph({ size = 10, color = 'currentColor' }) {
+      return h(
+        'svg',
+        { width: size, height: size, viewBox: '0 0 12 12', fill: 'none', stroke: color, strokeWidth: 1.5 },
+        h('path', { d: 'M3 3l6 6M9 3l-6 6', strokeLinecap: 'round' }),
+      );
+    }
+
+    // ───────────────────────────────────────────── charts (hand-rolled SVG)
+    const TRACK_HUES = ['#5e98f6', '#ee8e54', '#76c49c', '#ba86e2', '#e87a9e', '#5ec4ce'];
+
+    function hueFor(i) {
+      return TRACK_HUES[i % TRACK_HUES.length];
+    }
+
+    function TokenTrend({ tracks, t }) {
+      const withData = tracks.filter((x) => (x.usage?.output ?? 0) > 0);
+      const W = 600;
+      const H = 190;
+      const padL = 40;
+      const padB = 44;
+      const iw = W - padL - 8;
+      const ih = H - padB - 8;
+      const maxOut = Math.max(1000, ...withData.map((x) => x.usage.output));
+      const maxV = Math.ceil(maxOut / 3000) * 3000 || 3000;
+
+      const ticks = [0, 1, 2, 3];
+
+      return h(
+        'svg',
+        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+        ticks.map((i) => {
+          const y = 8 + ih - (ih * i) / 3;
+          const v = (maxV * i) / 3;
+          return h(
+            Fragment,
+            { key: `g${i}` },
+            i > 0 &&
+              h('line', {
+                x1: padL,
+                y1: y,
+                x2: padL + iw,
+                y2: y,
+                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+                strokeDasharray: '3 4',
+              }),
+            h(
+              'text',
+              {
+                x: padL - 7,
+                y,
+                textAnchor: 'end',
+                fontSize: 9,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                fontFamily: 'Consolas,monospace',
+              },
+              v === 0 ? '0' : `${Math.round(v / 1000)}k`,
+            ),
+          );
+        }),
+        h('line', {
+          x1: padL,
+          y1: 8,
+          x2: padL,
+          y2: 8 + ih,
+          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+        }),
+        h('line', {
+          x1: padL,
+          y1: 8 + ih,
+          x2: padL + iw,
+          y2: 8 + ih,
+          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+        }),
+        withData.map((x, idx) => {
+          // The log gives us no per-step series in this version, so the line is
+          // the running total flattened across steps: honest about shape, not
+          // pretending to know the curve.
+          const steps = Math.max(1, x.usage.steps ?? 1);
+          const pts = [];
+          for (let s = 0; s <= steps; s += 1) {
+            const px = padL + (iw * s) / Math.max(1, steps);
+            const py = 8 + ih - ih * Math.min((x.usage.output * s) / steps / maxV, 1);
+            pts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+          }
+          const color = hueFor(tracks.indexOf(x));
+          return h(
+            Fragment,
+            { key: x.id },
+            h('polyline', {
+              points: pts.join(' '),
+              fill: 'none',
+              stroke: color,
+              strokeWidth: 2,
+              strokeLinejoin: 'round',
+              strokeLinecap: 'round',
+            }),
+            h('circle', {
+              cx: pts.length ? pts[pts.length - 1].split(',')[0] : padL,
+              cy: pts.length ? pts[pts.length - 1].split(',')[1] : 8 + ih,
+              r: 2.8,
+              fill: color,
+            }),
+          );
+        }),
+        h(
+          'text',
+          {
+            x: padL,
+            y: H - 8,
+            fontSize: 9,
+            fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+            fontFamily: 'Consolas,monospace',
+          },
+          '0',
+        ),
+        h(
+          'text',
+          {
+            x: padL + iw,
+            y: H - 8,
+            textAnchor: 'end',
+            fontSize: 9,
+            fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+            fontFamily: 'Consolas,monospace',
+          },
+          String(Math.max(...withData.map((x) => x.usage.steps ?? 0), 0)),
+        ),
+      );
+    }
+
+    function TokenComposition({ tracks }) {
+      const items = tracks.filter((x) => (x.usage?.input ?? 0) + (x.usage?.output ?? 0) > 0);
+      const W = 300;
+      const H = 190;
+      const padL = 32;
+      const padB = 48;
+      const iw = W - padL - 10;
+      const ih = H - padB - 8;
+      const total = (x) => (x.usage?.cacheRead ?? 0) + (x.usage?.input ?? 0) + (x.usage?.output ?? 0);
+      const maxV = Math.max(1000, ...items.map(total));
+
+      const TYPE = [
+        ['var(--dsw-alias-text-tertiary,#6e6e78)', 'cacheRead'],
+        ['#5ec4ce', 'input'],
+        ['#5e98f6', 'output'],
+      ];
+
+      const slot = iw / Math.max(1, items.length);
+      const bw = Math.min(34, slot * 0.54);
+
+      return h(
+        'svg',
+        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+        [0, 1, 2].map((i) => {
+          const y = 8 + ih - (ih * i) / 2;
+          return h(
+            Fragment,
+            { key: `c${i}` },
+            i > 0 &&
+              h('line', {
+                x1: padL,
+                y1: y,
+                x2: padL + iw,
+                y2: y,
+                stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+                strokeDasharray: '3 4',
+              }),
+            h(
+              'text',
+              {
+                x: padL - 6,
+                y,
+                textAnchor: 'end',
+                fontSize: 8.5,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                fontFamily: 'Consolas,monospace',
+              },
+              i === 0 ? '0' : `${Math.round((maxV * i) / 2 / 1000)}k`,
+            ),
+          );
+        }),
+        h('line', {
+          x1: padL,
+          y1: 8 + ih,
+          x2: padL + iw,
+          y2: 8 + ih,
+          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+        }),
+        items.map((x, i) => {
+          const cx = padL + slot * (i + 0.5) - bw / 2;
+          let cur = 8 + ih;
+          return h(
+            Fragment,
+            { key: `b${x.id}` },
+            TYPE.map(([color, key]) => {
+              const val = x.usage?.[key] ?? 0;
+              if (!val) return null;
+              const hh = (ih * val) / maxV;
+              const y = cur - hh;
+              cur = y;
+              return h('rect', { key, x: cx, y, width: bw, height: hh, fill: color, rx: 1.5 });
+            }),
+            h(
+              'text',
+              {
+                x: cx + bw / 2,
+                y: 8 + ih + 11,
+                textAnchor: 'middle',
+                fontSize: 9,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                fontFamily: 'Consolas,monospace',
+              },
+              (x.providerName ?? x.provider).slice(0, 5),
+            ),
+          );
+        }),
+      );
+    }
+
+    function Timeline({ tracks }) {
+      const W = 600;
+      const H = 150;
+      const padL = 78;
+      const padB = 22;
+      const iw = W - padL - 10;
+      const ih = H - padB - 12;
+      const started = tracks.filter((x) => x.startedAt);
+      const t0 = Math.min(...started.map((x) => x.startedAt), Date.now());
+      const t1 = Math.max(...started.map((x) => x.endedAt ?? Date.now()), t0 + 1000);
+      const span = Math.max(1000, t1 - t0);
+      const rh = ih / Math.max(1, tracks.length);
+
+      return h(
+        'svg',
+        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+        h('line', {
+          x1: padL,
+          y1: 6,
+          x2: padL + iw,
+          y2: 6,
+          stroke: 'var(--dsw-alias-accent,#5e98f6)',
+          strokeDasharray: '2 4',
+          opacity: 0.55,
+        }),
+        tracks.map((x, i) => {
+          const y = 12 + rh * i + rh / 2;
+          const color = hueFor(i);
+          const sx = x.startedAt ? padL + (iw * (x.startedAt - t0)) / span : padL;
+          const ex = x.startedAt
+            ? padL + (iw * ((x.endedAt ?? Date.now()) - t0)) / span
+            : padL;
+          const bw = Math.max(3, ex - sx);
+          return h(
+            Fragment,
+            { key: `tl${x.id}` },
+            h(
+              'text',
+              {
+                x: padL - 9,
+                y,
+                textAnchor: 'end',
+                fontSize: 9.5,
+                fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
+                fontFamily: 'Consolas,monospace',
+              },
+              (x.modelName ?? x.model).slice(0, 13),
+            ),
+            h('rect', {
+              x: sx,
+              y: y - 5.5,
+              width: bw,
+              height: 11,
+              rx: 3,
+              fill: color,
+              opacity: x.status === 'running' ? 0.55 : 0.9,
+            }),
+          );
+        }),
+      );
+    }
+
+    function CostBars({ tracks, t }) {
+      const W = 300;
+      const H = 150;
+      const padL = 46;
+      const padB = 30;
+      const iw = W - padL - 10;
+      const ih = H - padB - 22;
+      const priced = tracks.filter((x) => x.cost && x.cost.amount !== null);
+      const unpriced = tracks.length - priced.length;
+      const maxV = Math.max(0.0001, ...priced.map((x) => Number(x.cost.amount)));
+      const slot = iw / Math.max(1, priced.length);
+      const bw = Math.min(30, slot * 0.46);
+
+      return h(
+        'svg',
+        { viewBox: `0 0 ${W} ${H}`, style: { width: '100%', flex: 1, minHeight: 0 } },
+        h('line', {
+          x1: padL,
+          y1: 8 + ih,
+          x2: padL + iw,
+          y2: 8 + ih,
+          stroke: 'var(--dsw-alias-border-subtle,#2d2d33)',
+        }),
+        priced.map((x, i) => {
+          const cx = padL + slot * (i + 0.5) - bw / 2;
+          const hh = (ih * Number(x.cost.amount)) / maxV;
+          return h(
+            Fragment,
+            { key: `cb${x.id}` },
+            h('rect', {
+              x: cx,
+              y: 8 + ih - hh,
+              width: bw,
+              height: Math.max(2, hh),
+              rx: 2,
+              fill: hueFor(tracks.indexOf(x)),
+              opacity: 0.85,
+            }),
+            h(
+              'text',
+              {
+                x: cx + bw / 2,
+                y: 8 + ih - hh - 5,
+                textAnchor: 'middle',
+                fontSize: 8.5,
+                fill: 'var(--dsw-alias-text-secondary,#a1a1aa)',
+                fontFamily: 'Consolas,monospace',
+              },
+              Number(x.cost.amount).toFixed(4),
+            ),
+            h(
+              'text',
+              {
+                x: cx + bw / 2,
+                y: 8 + ih + 11,
+                textAnchor: 'middle',
+                fontSize: 9,
+                fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+                fontFamily: 'Consolas,monospace',
+              },
+              (x.providerName ?? x.provider).slice(0, 5),
+            ),
+          );
+        }),
+        unpriced > 0 &&
+          h(
+            'text',
+            {
+              x: W - 8,
+              y: 12,
+              textAnchor: 'end',
+              fontSize: 8.5,
+              fill: 'var(--dsw-alias-text-tertiary,#6e6e78)',
+            },
+            `${unpriced} ${t.noPrice}`,
+          ),
+      );
+    }
+
+    // ───────────────────────────────────────────── components
+    function TrackCard({ track, index, t }) {
+      const tone = STATUS_TONE[track.status] ?? 'muted';
+      const live = track.status === 'running' || track.status === 'completed';
+      const color = hueFor(index);
+      const u = track.usage ?? {};
+      const totalT = (u.input ?? 0) + (u.output ?? 0) + (u.cacheRead ?? 0);
+      const wall = track.startedAt ? (track.endedAt ?? Date.now()) - track.startedAt : 0;
+
+      return h(
+        'div',
+        {
+          className: `arena-card${track.status === 'running' ? ' live' : ''}`,
+          style: { position: 'relative' },
+        },
+        h('i', { className: 'strip', style: { background: color } }),
+        h(
+          'div',
+          { className: 'top' },
+          h('div', { className: 'mn', title: track.modelName ?? track.model }, track.modelName ?? track.model),
+          h(
+            'span',
+            {
+              className: 'arena-badge',
+              style: {
+                color: toneColor(t, tone),
+                background: `color-mix(in srgb, ${toneColor(t, tone)} 16%, transparent)`,
+              },
+            },
+            t[track.status] ?? track.status,
+          ),
+        ),
+        h(
+          'div',
+          { className: 'arena-meta' },
+          `${track.providerName ?? track.provider} · ${t.effortPrefix}${track.effortName ?? '—'}`,
+        ),
+        h(
+          'div',
+          { className: 'arena-nums' },
+          h('span', { className: 'big' }, live ? fmtK(u.output) : '—'),
+          h('span', { className: 'u' }, live ? `${t.output} · ${fmtK(u.input)} ${t.input}` : track.diagnostic ?? ''),
+        ),
+        h(
+          'div',
+          { className: 'arena-bar' },
+          totalT > 0 &&
+            h(
+              Fragment,
+              null,
+              h('i', {
+                style: { width: `${((u.cacheRead ?? 0) / totalT) * 100}%`, background: 'var(--dsw-alias-text-tertiary,#6e6e78)' },
+              }),
+              h('i', {
+                style: { width: `${((u.input ?? 0) / totalT) * 100}%`, background: '#5ec4ce' },
+              }),
+              h('i', {
+                style: { width: `${((u.output ?? 0) / totalT) * 100}%`, background: color },
+              }),
+            ),
+        ),
+        h(
+          'div',
+          { className: 'arena-mini' },
+          h('span', null, fmtCost(track.cost)),
+          h('span', null, fmtMs(wall)),
+          h('span', null, `${u.steps ?? 0} 步`),
+          track.artifacts ? h('span', { style: { color: 'var(--dsw-alias-success,#4abf85)' } }, `+${track.artifacts.addedLines ?? 0}`) : null,
+        ),
+      );
+    }
+
+    function SummaryRail({ run, t }) {
+      const tracks = run.tracks ?? [];
+      const totalTokens = tracks.reduce(
+        (n, x) => n + (x.usage?.input ?? 0) + (x.usage?.output ?? 0),
+        0,
+      );
+      const priced = tracks.filter((x) => x.cost && x.cost.amount !== null);
+      const unpriced = tracks.length - priced.length;
+      const totalCost = priced.reduce((n, x) => n + Number(x.cost.amount), 0);
+      const started = tracks.filter((x) => x.startedAt);
+      const t0 = Math.min(...started.map((x) => x.startedAt), Date.now());
+      const t1 = Math.max(...started.map((x) => x.endedAt ?? Date.now()), t0);
+      const counts = {};
+      for (const x of tracks) counts[x.status] = (counts[x.status] ?? 0) + 1;
+
+      return h(
+        'div',
+        { className: 'arena-sum' },
+        h('div', { className: 'arena-lab' }, t.total),
+        h(
+          'div',
+          { className: 'arena-kpi' },
+          h('div', { className: 'v' }, fmtK(totalTokens)),
+          h('div', { className: 'l' }, t.totalTokens),
+        ),
+        h(
+          'div',
+          { className: 'arena-kpi' },
+          h('div', { className: 'v' }, unpriced === tracks.length ? '—' : `$${totalCost.toFixed(4)}`),
+          h(
+            'div',
+            { className: 'l' },
+            t.totalCost,
+            unpriced > 0 ? h('small', null, ` · ${unpriced} ${t.noPrice}`) : null,
+          ),
+        ),
+        h('div', { className: 'arena-kpi' }, h('div', { className: 'v' }, fmtMs(t1 - t0)), h('div', { className: 'l' }, t.wall)),
+        h('div', { className: 'arena-sep' }),
+        h('div', { className: 'arena-lab' }, t.status),
+        ['completed', 'running', 'failed', 'timeout', 'skipped'].map((k) =>
+          counts[k]
+            ? h(
+                'div',
+                { className: 'arena-srow', key: k },
+                h('span', { className: 'arena-dot', style: { background: toneColor(t, STATUS_TONE[k]) } }),
+                h('span', null, t[k] ?? k),
+                h('span', { className: 'n' }, counts[k]),
+              )
+            : null,
+        ),
+        h('div', { className: 'arena-sep' }),
+        h('div', { className: 'arena-lab' }, t.taskPackage),
+        h(
+          'div',
+          { className: 'arena-box' },
+          h('div', { style: { marginBottom: 7, fontWeight: 600 } }, (run.task?.promptFile ?? 'task/prompt.md')),
+          (run.task?.files ?? []).slice(0, 4).map((f, i) =>
+            h(
+              'div',
+              { className: 'arena-filerow', key: i },
+              h(FileGlyph, { color: 'currentColor' }),
+              h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis' } }, f.rel),
+              h('span', { className: 'sz' }, fmtBytes(f.bytes)),
+            ),
+          ),
+          (run.task?.files ?? []).length === 0 &&
+            h('div', { style: { color: 'var(--dsw-alias-text-tertiary,#6e6e78)' } }, '—'),
+          h(
+            'div',
+            { style: { marginTop: 8, display: 'flex', gap: 5, alignItems: 'center', color: 'var(--dsw-alias-success,#4abf85)' } },
+            h(CheckGlyph, { color: 'currentColor' }),
+            h('span', null, `${tracks.length} ${t.attach_perfect}`),
+          ),
+        ),
+        h('div', { className: 'arena-sep' }),
+        h('div', { className: 'arena-lab' }, t.env),
+        h(
+          'div',
+          { style: { fontSize: 11.5, lineHeight: 1.85, color: 'var(--dsw-alias-text-tertiary,#6e6e78)' } },
+          h('div', null, `${t.preset} `, h('code', null, run.agentPreset ?? 'arena-runner')),
+          h('div', null, t.toolsNoDelegate),
+          h('div', null, run.limits?.perTrackTimeoutMs ? `${(run.limits.perTrackTimeoutMs / 1000).toFixed(0)}s` : t.noLimit),
+        ),
+      );
+    }
+
+    function ResultView({ run, t }) {
+      const tracks = run.tracks ?? [];
+      return h(
+        'div',
+        { className: 'arena-body' },
+        h(SummaryRail, { run, t }),
+        h(
+          'div',
+          { className: 'arena-main' },
+          h(
+            'div',
+            { className: 'arena-grid' },
+            tracks.map((x, i) => h(TrackCard, { key: x.id, track: x, index: i, t })),
+          ),
+          h(
+            'div',
+            { className: 'arena-charts' },
+            h(
+              'div',
+              { className: 'arena-panel' },
+              h('h3', null, t.cumulativeOutput, h('span', { className: 'hint' }, 'x = step')),
+              h(TokenTrend, { tracks, t }),
+            ),
+            h(
+              'div',
+              { className: 'arena-panel' },
+              h('h3', null, t.tokenComposition),
+              h(TokenComposition, { tracks }),
+              h(
+                'div',
+                { className: 'arena-legend' },
+                ['cacheRead', 'input', 'output'].map((k, i) =>
+                  h(
+                    'span',
+                    { key: k },
+                    h('i', { style: { background: ['var(--dsw-alias-text-tertiary,#6e6e78)', '#5ec4ce', '#5e98f6'][i] } }),
+                    t[k],
+                  ),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'arena-panel' },
+              h('h3', null, t.timeline, h('span', { className: 'hint' }, t.allStart)),
+              h(Timeline, { tracks }),
+            ),
+            h(
+              'div',
+              { className: 'arena-panel' },
+              h('h3', null, t.costEstimate, h('span', { className: 'hint' }, t.noPrice)),
+              h(CostBars, { tracks, t }),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // ───────────────────────────────────────────── new run dialog
+    function NewRunDialog({ catalog, t, onClose, onCreated }) {
+      const [prompt, setPrompt] = useState('');
+      const [files, setFiles] = useState([]);
+      const [baseDir, setBaseDir] = useState('');
+      const [limit, setLimit] = useState('');
+      const [picked, setPicked] = useState(() => {
+        // First open: DeepSeek's first model, exactly as the plan specifies.
+        const g = catalog?.groups?.find((x) => x.id === 'deepseek') ?? catalog?.groups?.[0];
+        if (!g || !g.models?.length) return [];
+        const m = g.models[0];
+        return [{ provider: g.id, model: m.id, effort: m.reasoning?.defaultEffort ?? null }];
+      });
+      const [busy, setBusy] = useState(false);
+      const [error, setError] = useState(null);
+
+      const rows = useMemo(() => {
+        const out = [];
+        for (const g of catalog?.groups ?? []) {
+          for (const m of g.models ?? []) out.push({ group: g, model: m });
+        }
+        return out;
+      }, [catalog]);
+
+      const isPicked = (provider, model) =>
+        picked.some((p) => p.provider === provider && p.model === model);
+
+      const toggle = (group, model) => {
+        const exists = picked.find((p) => p.provider === group.id && p.model === model.id);
+        if (exists) {
+          setPicked(picked.filter((p) => p !== exists));
+        } else {
+          setPicked([
+            ...picked,
+            {
+              provider: group.id,
+              model: model.id,
+              effort: model.reasoning?.defaultEffort ?? null,
+            },
+          ]);
+        }
+      };
+
+      const setEffort = (provider, model, effort) => {
+        setPicked(
+          picked.map((p) => (p.provider === provider && p.model === model ? { ...p, effort } : p)),
+        );
+      };
+
+      const addFiles = (list) => {
+        const next = [...files];
+        for (const f of list) {
+          if (!next.some((x) => x.rel === f.rel)) next.push(f);
+        }
+        setFiles(next);
+      };
+
+      const submit = async () => {
+        setBusy(true);
+        setError(null);
+        try {
+          const mins = Number(limit);
+          const body = {
+            baseDir,
+            prompt,
+            files: files.map((f) => ({ rel: f.rel, absPath: f.absPath })),
+            tracks: picked,
+            perTrackTimeoutMs: Number.isFinite(mins) && mins > 0 ? mins * 60_000 : null,
+          };
+          const res = await api('/run', { method: 'POST', body: JSON.stringify(body) });
+          onCreated(res.runId);
+        } catch (e) {
+          setError(e.details ? JSON.stringify(e.details.fatal ?? e.details, null, 2) : e.message);
+        } finally {
+          setBusy(false);
+        }
+      };
+
+      return h(
+        'div',
+        { className: 'arena-ovl', onMouseDown: (e) => e.target === e.currentTarget && onClose() },
+        h(
+          'div',
+          { className: 'arena-modal' },
+          h('h2', null, t.newRun),
+          h('div', { className: 'hint' }, t.subtitle),
+          h(
+            'div',
+            { className: 'arena-form' },
+            h(
+              'div',
+              { className: 'arena-field' },
+              h('label', null, t.promptLabel, h('span', { className: 'h' }, t.promptHint)),
+              h('textarea', {
+                className: 'arena-ta',
+                value: prompt,
+                placeholder: '描述任务…',
+                onChange: (e) => setPrompt(e.target.value),
+              }),
+            ),
+            h(
+              'div',
+              { className: 'arena-field' },
+              h('label', null, t.filesLabel, h('span', { className: 'h' }, t.filesHint)),
+              h(
+                'div',
+                { className: 'arena-box' },
+                files.length === 0
+                  ? h(
+                      'div',
+                      { style: { color: 'var(--dsw-alias-text-tertiary,#6e6e78)', padding: '6px 0' } },
+                      t.filesHint,
+                    )
+                  : files.map((f) => h('div', { className: 'arena-filerow', key: f.rel }, f.rel)),
+                h('input', {
+                  type: 'file',
+                  multiple: true,
+                  style: { marginTop: 8, fontSize: 11 },
+                  onChange: (e) => {
+                    const list = [...(e.target.files ?? [])].map((f) => ({
+                      rel: f.webkitRelativePath || f.name,
+                      absPath: f.path || f.name,
+                      size: f.size,
+                    }));
+                    addFiles(list);
+                  },
+                }),
+                h(
+                  'div',
+                  { className: 'arena-hint' },
+                  t.filesCount(files.length, fmtBytes(files.reduce((n, f) => n + (f.size ?? 0), 0))),
+                ),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'arena-row' },
+              h(
+                'div',
+                { className: 'arena-field' },
+                h('label', null, t.baseDir),
+                h('input', {
+                  className: 'arena-input',
+                  value: baseDir,
+                  placeholder: 'D:\\arena-runs',
+                  onChange: (e) => setBaseDir(e.target.value),
+                }),
+                h('div', { className: 'arena-hint' }, t.willCreate(newRunIdPreview())),
+              ),
+              h(
+                'div',
+                { className: 'arena-field' },
+                h('label', null, t.limitLabel),
+                h('input', {
+                  className: 'arena-input',
+                  value: limit,
+                  placeholder: t.noLimit,
+                  inputMode: 'numeric',
+                  onChange: (e) => setLimit(e.target.value),
+                }),
+                h('div', { className: 'arena-hint' }, t.minutes),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'arena-field' },
+              h('label', null, t.tracks, h('span', { className: 'h' }, t.tracksHint)),
+              rows.map(({ group, model }) => {
+                const on = isPicked(group.id, model.id);
+                const chosen = picked.find((p) => p.provider === group.id && p.model === model.id);
+                const efforts = model.reasoning?.efforts ?? [];
+                return h(
+                  'div',
+                  { className: `arena-track${on ? '' : ' off'}`, key: `${group.id}:${model.id}` },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: on,
+                    onChange: () => toggle(group, model),
+                  }),
+                  h('span', { className: 'arena-chip' }, group.name),
+                  h('span', { className: 'arena-tname' }, model.name),
+                  efforts.length > 0
+                    ? h(
+                        'select',
+                        {
+                          className: 'arena-sel',
+                          value: chosen?.effort ?? '',
+                          disabled: !on,
+                          onChange: (e) => setEffort(group.id, model.id, e.target.value || null),
+                        },
+                        efforts.map((e) => h('option', { key: e.id, value: e.id }, `${t.effortPrefix}${e.name}`)),
+                      )
+                    : h('span', { className: 'arena-chip', style: { opacity: 0.7 } }, t.noEfforts),
+                );
+              }),
+              (catalog?.failures ?? []).map((f) =>
+                h(
+                  'div',
+                  { key: f.id, className: 'arena-hint', style: { color: 'var(--dsw-alias-danger,#da6c6c)' } },
+                  `⚠ ${f.name}: ${f.message}`,
+                ),
+              ),
+            ),
+            error && h('pre', { className: 'arena-err', style: { fontSize: 11, whiteSpace: 'pre-wrap' } }, error),
+          ),
+          h(
+            'div',
+            { className: 'arena-modal-foot' },
+            h('span', { className: 'info' }, t.selected(picked.length)),
+            h('div', { className: 'arena-spacer' }),
+            h('button', { className: 'arena-btn', onClick: onClose }, t.cancel),
+            h(
+              'button',
+              {
+                className: 'arena-btn primary',
+                disabled: busy || picked.length === 0 || !prompt.trim(),
+                onClick: submit,
+              },
+              t.startAll,
+            ),
+          ),
+        ),
+      );
+    }
+
+    // ───────────────────────────────────────────── page
+    function ArenaPage({ t }) {
+      const [catalog, setCatalog] = useState(null);
+      const [runs, setRuns] = useState([]);
+      const [selected, setSelected] = useState(null);
+      const [detail, setDetail] = useState(null);
+      const [phase, setPhase] = useState('loading');
+      const [error, setError] = useState(null);
+      const [dialog, setDialog] = useState(false);
+      const timer = useRef(null);
+
+      const load = useCallback(async () => {
+        try {
+          const [cat, list] = await Promise.all([api('/catalog'), api('/runs')]);
+          setCatalog(cat);
+          setRuns(list);
+          setSelected((cur) => cur ?? list[0]?.id ?? null);
+          setPhase('ready');
+          setError(null);
+        } catch (e) {
+          setPhase('error');
+          setError(e.message);
+        }
+      }, []);
+
+      useEffect(() => {
+        load();
+      }, [load]);
+
+      // Poll while a run is in flight; the log is the source of truth, so a
+      // dropped frame costs nothing permanent.
+      useEffect(() => {
+        const active = runs.some((r) => r.status === 'running');
+        if (!active) {
+          if (timer.current) {
+            clearInterval(timer.current);
+            timer.current = null;
+          }
+          return undefined;
+        }
+        if (timer.current) return undefined;
+        timer.current = setInterval(async () => {
+          try {
+            const list = await api('/runs');
+            setRuns(list);
+            const cur = selected ?? list[0]?.id;
+            if (cur) setDetail(await api(`/run/${encodeURIComponent(cur)}`));
+          } catch {
+            /* transient; next tick retries */
+          }
+        }, 1500);
+        return undefined;
+      }, [runs, selected]);
+
+      useEffect(
+        () => () => {
+          if (timer.current) clearInterval(timer.current);
+        },
+        [],
+      );
+
+      useEffect(() => {
+        if (!selected) {
+          setDetail(null);
+          return;
+        }
+        api(`/run/${encodeURIComponent(selected)}`).then(setDetail).catch(() => setDetail(null));
+      }, [selected, runs.length]);
+
+      const run = detail?.run ?? runs.find((r) => r.id === selected) ?? null;
+
+      if (phase === 'loading') {
+        return h('div', { className: 'arena-root' }, h('div', { className: 'arena-empty' }, t.loading));
+      }
+
+      if (phase === 'error') {
+        return h(
+          'div',
+          { className: 'arena-root' },
+          h(
+            'div',
+            { className: 'arena-empty' },
+            h('div', null, h('div', { className: 'arena-err' }, t.loadFailed), h('div', { className: 'arena-hint' }, error)),
+            h('button', { className: 'arena-btn', onClick: load, style: { marginTop: 12 } }, t.retry),
+          ),
+        );
+      }
+
+      return h(
+        'div',
+        { className: 'arena-root' },
+        h('style', null, CSS),
+        h(
+          'div',
+          { className: 'arena-hdr' },
+          h('h1', null, t.title),
+          h('span', { className: 'sub' }, t.subtitle),
+          h('div', { className: 'arena-spacer' }),
+          runs.length > 1 &&
+            h(
+              'select',
+              {
+                className: 'arena-sel',
+                value: selected ?? '',
+                onChange: (e) => setSelected(e.target.value),
+              },
+              runs.map((r) => h('option', { key: r.id, value: r.id }, r.id)),
+            ),
+          run &&
+            h(
+              'a',
+              {
+                className: 'arena-btn',
+                href: `${API}/run/${encodeURIComponent(run.id)}/report.md`,
+                download: `arena-${run.id}.md`,
+              },
+              h(DownloadGlyph, null),
+              t.exportReport,
+            ),
+          h(
+            'button',
+            { className: 'arena-btn primary', onClick: () => setDialog(true) },
+            h(PlusGlyph, null),
+            t.newRun,
+          ),
+        ),
+        run
+          ? h(ResultView, { run, t })
+          : h('div', { className: 'arena-empty' }, t.noRuns),
+        dialog &&
+          h(NewRunDialog, {
+            catalog,
+            t,
+            onClose: () => setDialog(false),
+            onCreated: async (id) => {
+              setDialog(false);
+              await load();
+              setSelected(id);
+            },
+          }),
+      );
+    }
+
+    // ───────────────────────────────────────────── plugin entry
+    return {
+      inject: ['slots', 'locale'],
+
+      apply(ctx) {
+        const offLocale = ctx.locale.register(NS, DICT);
+        const t = ctx.locale.bind(NS);
+
+        ctx.slots.inject('sidebar.panellist', () =>
+          ctx.slots.register(
+            {
+              name: 'sidebar.panellist',
+              id: 'ai-arena',
+              order: 60,
+              label: () => t('nav'),
+              inject: () => ({ t }),
+            },
+            function ArenaNavIcon() {
+              return h(ArenaGlyph, { color: 'currentColor' });
+            },
+          ),
+        );
+
+        ctx.slots.inject('main', () =>
+          ctx.slots.register(
+            {
+              name: 'main',
+              key: 'ai-arena',
+              inject: () => ({ t }),
+            },
+            ArenaPage,
+          ),
+        );
+
+        ctx.effect(() => offLocale, 'arena locale');
+      },
+    };
+  },
+});

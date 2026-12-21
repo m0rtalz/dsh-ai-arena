@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "AI Arena",
+    "description": "在同一 preset、同一工具集下让多个模型同时跑同一个任务，查看各自的思考过程、产出与 token / 成本消耗。",
+    "detail": "docs/DETAIL.md"
+  }
+}
